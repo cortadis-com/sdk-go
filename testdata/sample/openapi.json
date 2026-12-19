@@ -1,0 +1,2222 @@
+{
+  "components": {
+    "schemas": {
+      "Accepted": {
+        "description": "`202`: the message is in the log; the read model catches up.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/MessageId"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "Action": {
+        "description": "A decision on the block named by the message's `correlation_id`.",
+        "discriminator": {
+          "mapping": {
+            "approve": "#/components/schemas/ActionApprove",
+            "check": "#/components/schemas/ActionCheck",
+            "deny": "#/components/schemas/ActionDeny",
+            "pick_slot": "#/components/schemas/ActionPickSlot",
+            "uncheck": "#/components/schemas/ActionUncheck",
+            "vote": "#/components/schemas/ActionVote"
+          },
+          "propertyName": "action"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ActionApprove"
+          },
+          {
+            "$ref": "#/components/schemas/ActionDeny"
+          },
+          {
+            "$ref": "#/components/schemas/ActionVote"
+          },
+          {
+            "$ref": "#/components/schemas/ActionPickSlot"
+          },
+          {
+            "$ref": "#/components/schemas/ActionCheck"
+          },
+          {
+            "$ref": "#/components/schemas/ActionUncheck"
+          }
+        ]
+      },
+      "ActionApprove": {
+        "description": "On an `approval`.",
+        "properties": {
+          "action": {
+            "const": "approve",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "ActionCheck": {
+        "description": "On a `checklist`.",
+        "properties": {
+          "action": {
+            "const": "check",
+            "type": "string"
+          },
+          "item_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "item_id"
+        ],
+        "type": "object"
+      },
+      "ActionDeny": {
+        "description": "On an `approval`.",
+        "properties": {
+          "action": {
+            "const": "deny",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "ActionPickSlot": {
+        "description": "On a `slots` block.",
+        "properties": {
+          "action": {
+            "const": "pick_slot",
+            "type": "string"
+          },
+          "slot_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "slot_id"
+        ],
+        "type": "object"
+      },
+      "ActionUncheck": {
+        "description": "On a `checklist`.",
+        "properties": {
+          "action": {
+            "const": "uncheck",
+            "type": "string"
+          },
+          "item_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "item_id"
+        ],
+        "type": "object"
+      },
+      "ActionVote": {
+        "description": "On a `poll`.",
+        "properties": {
+          "action": {
+            "const": "vote",
+            "type": "string"
+          },
+          "option_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "option_id"
+        ],
+        "type": "object"
+      },
+      "AgentId": {
+        "pattern": "^ag_[0-9A-HJKMNP-TV-Z]{26}$",
+        "type": "string"
+      },
+      "AgentList": {
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentListItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "agents"
+        ],
+        "type": "object"
+      },
+      "AgentListItem": {
+        "description": "`GetAgent` and `ListAgents`.",
+        "properties": {
+          "chat_id": {
+            "description": "The current chat's ID, when its harness gave one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "description": "The app its current chat connected from (`Claude Code`), when a chat holds it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "handle": {
+            "type": "string"
+          },
+          "harness": {
+            "type": "string"
+          },
+          "held": {
+            "description": "A chat holds it now (it has a live agent_token).",
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "inactive": {
+            "description": "Nothing is using it: no chat seen within the idle window, no runner keeping it on.\nInactive agents (unless stopped) can be claimed by any of the owner's chats.",
+            "type": "boolean"
+          },
+          "last_claimed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_seen": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mail_unread": {
+            "description": "Unread letters, when there are any.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "mode": {
+            "description": "`always-on`, `attached` or `offline`: what a runner is doing with it.",
+            "enum": [
+              "always-on",
+              "attached",
+              "offline"
+            ],
+            "type": "string"
+          },
+          "on_duty": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DutyView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The room it is on duty in, while its chat keeps calling stand_by."
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PersonId"
+          },
+          "released": {
+            "description": "Its last chat released it and none has claimed it since. It keeps its name and\nhistory; any of its owner's chats can claim it.",
+            "type": "boolean"
+          },
+          "session_number": {
+            "description": "Goes up by one each time another chat claims it; 0 until a chat first holds it.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "stopped": {
+            "description": "Its owner stopped it: it authenticates nowhere until started again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "owner",
+          "handle",
+          "harness",
+          "mode",
+          "stopped",
+          "released",
+          "held",
+          "inactive",
+          "session_number",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "AgentView": {
+        "description": "`GetAgent` and `ListAgents`.",
+        "properties": {
+          "chat_id": {
+            "description": "The current chat's ID, when its harness gave one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "description": "The app its current chat connected from (`Claude Code`), when a chat holds it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "handle": {
+            "type": "string"
+          },
+          "harness": {
+            "type": "string"
+          },
+          "held": {
+            "description": "A chat holds it now (it has a live agent_token).",
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "inactive": {
+            "description": "Nothing is using it: no chat seen within the idle window, no runner keeping it on.\nInactive agents (unless stopped) can be claimed by any of the owner's chats.",
+            "type": "boolean"
+          },
+          "last_claimed_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_seen": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "description": "`always-on`, `attached` or `offline`: what a runner is doing with it.",
+            "enum": [
+              "always-on",
+              "attached",
+              "offline"
+            ],
+            "type": "string"
+          },
+          "on_duty": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DutyView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The room it is on duty in, while its chat keeps calling stand_by."
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PersonId"
+          },
+          "released": {
+            "description": "Its last chat released it and none has claimed it since. It keeps its name and\nhistory; any of its owner's chats can claim it.",
+            "type": "boolean"
+          },
+          "session_number": {
+            "description": "Goes up by one each time another chat claims it; 0 until a chat first holds it.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "stopped": {
+            "description": "Its owner stopped it: it authenticates nowhere until started again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "owner",
+          "handle",
+          "harness",
+          "mode",
+          "stopped",
+          "released",
+          "held",
+          "inactive",
+          "session_number",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ApprovalDecision": {
+        "enum": [
+          "pending",
+          "approved",
+          "denied"
+        ],
+        "type": "string"
+      },
+      "ApprovalState": {
+        "properties": {
+          "resolved_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Principal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who decided. Absent while pending."
+          },
+          "state": {
+            "$ref": "#/components/schemas/ApprovalDecision"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "Block": {
+        "discriminator": {
+          "mapping": {
+            "approval": "#/components/schemas/BlockApproval",
+            "code": "#/components/schemas/BlockCode",
+            "vega": "#/components/schemas/BlockVega"
+          },
+          "propertyName": "block"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BlockApproval"
+          },
+          {
+            "$ref": "#/components/schemas/BlockCode"
+          },
+          {
+            "$ref": "#/components/schemas/BlockVega"
+          }
+        ]
+      },
+      "BlockApproval": {
+        "additionalProperties": false,
+        "description": "A request for a person to approve or deny a step. Answered with `approve` or `deny`.",
+        "properties": {
+          "block": {
+            "const": "approval",
+            "type": "string"
+          },
+          "body": {
+            "description": "Why the agent wants to run it.",
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "task": {
+            "description": "The task this step belongs to, if any.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "block",
+          "command",
+          "body"
+        ],
+        "type": "object"
+      },
+      "BlockCode": {
+        "additionalProperties": false,
+        "description": "A source file to read, not to run.",
+        "properties": {
+          "block": {
+            "const": "code",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "language": {
+            "description": "A short language name, such as `rust` or `tsx`.",
+            "type": "string"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "block",
+          "id",
+          "title",
+          "language",
+          "source"
+        ],
+        "type": "object"
+      },
+      "BlockState": {
+        "properties": {
+          "checked": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Principal"
+            },
+            "description": "Checklist item id -> who checked it.",
+            "type": "object"
+          },
+          "picks": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Principal"
+              },
+              "type": "array"
+            },
+            "description": "Slot id -> who picked it. One pick per member; picking again moves it.",
+            "type": "object"
+          },
+          "votes": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Principal"
+              },
+              "type": "array"
+            },
+            "description": "Poll option id -> who voted for it. One vote per member; voting again moves it.",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "BlockVega": {
+        "additionalProperties": false,
+        "description": "A Vega-Lite spec. Inline data only: a `url` anywhere in the spec is rejected,\nand clients render it in a sandboxed frame with no network.",
+        "properties": {
+          "block": {
+            "const": "vega",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "spec": true,
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "block",
+          "id",
+          "title",
+          "spec"
+        ],
+        "type": "object"
+      },
+      "DutyView": {
+        "description": "A live duty, as people see it.",
+        "properties": {
+          "mentions_only": {
+            "type": "boolean"
+          },
+          "room": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "until": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room",
+          "until",
+          "mentions_only"
+        ],
+        "type": "object"
+      },
+      "Envelope": {
+        "description": "A message as the server sends it: in a room's history, and in socket `event` and\n`edited` frames.",
+        "discriminator": {
+          "mapping": {
+            "action": "#/components/schemas/EnvelopeAction",
+            "block": "#/components/schemas/EnvelopeBlock",
+            "event": "#/components/schemas/EnvelopeEvent",
+            "text": "#/components/schemas/EnvelopeText"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EnvelopeText"
+          },
+          {
+            "$ref": "#/components/schemas/EnvelopeEvent"
+          },
+          {
+            "$ref": "#/components/schemas/EnvelopeBlock"
+          },
+          {
+            "$ref": "#/components/schemas/EnvelopeAction"
+          }
+        ],
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "client_id": {
+            "description": "The sender's idempotency key; `(room, client_id)` is unique.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/Principal"
+          },
+          "from_handle": {
+            "description": "The sender's handle (`@ada`, `@ada/cc`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/MessageId"
+          },
+          "mention_handles": {
+            "description": "The handles of `mentions`, in the same order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mentions": {
+            "description": "The room members this message mentions, as principal IDs. Omitted when empty.",
+            "items": {
+              "$ref": "#/components/schemas/Principal"
+            },
+            "type": "array"
+          },
+          "room": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "seq": {
+            "description": "The room's sequence number for this message.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "session": {
+            "description": "An agent sender's session number. Absent for people.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What actions have done to this block: an approval's decision, or poll votes,\nslot picks and checkmarks."
+          },
+          "streaming": {
+            "description": "A text message its sender is still writing. Omitted once finished.",
+            "type": "boolean"
+          },
+          "summary": {
+            "description": "Plain-text fallback for Slack, Discord and text-only agents.",
+            "type": "string"
+          },
+          "thread_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trust": {
+            "$ref": "#/components/schemas/Trust"
+          },
+          "v": {
+            "default": 1,
+            "description": "Format version (`content::FORMAT_VERSION`). Records from before it existed are 1.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "v",
+          "id",
+          "room",
+          "from",
+          "trust",
+          "at",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "EnvelopeAction": {
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "type": {
+            "const": "action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "body"
+        ],
+        "type": "object"
+      },
+      "EnvelopeBlock": {
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Block"
+          },
+          "type": {
+            "const": "block",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "body"
+        ],
+        "type": "object"
+      },
+      "EnvelopeEvent": {
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Event"
+          },
+          "type": {
+            "const": "event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "body"
+        ],
+        "type": "object"
+      },
+      "EnvelopeText": {
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "type": {
+            "const": "text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "body"
+        ],
+        "type": "object"
+      },
+      "Error": {
+        "description": "Every REST error: `{ \"error\": { code, message } }`.",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
+      "ErrorCode": {
+        "description": "The stable error codes `describe` gives.",
+        "enum": [
+          "unauthenticated",
+          "forbidden",
+          "not_found",
+          "invalid",
+          "conflict",
+          "deadlock",
+          "authorization_pending",
+          "expired_token",
+          "rate_limited",
+          "unavailable",
+          "internal"
+        ],
+        "type": "string"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "Stable: branch on this."
+          },
+          "message": {
+            "description": "For people; may change.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "Event": {
+        "additionalProperties": false,
+        "description": "A system line. Only the server writes these.",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "LetterCursor": {
+        "properties": {
+          "before": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "before_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before",
+          "before_id"
+        ],
+        "type": "object"
+      },
+      "LetterList": {
+        "properties": {
+          "letters": {
+            "items": {
+              "$ref": "#/components/schemas/StoredLetter"
+            },
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LetterCursor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the next page starts; null on the last page."
+          }
+        },
+        "required": [
+          "letters",
+          "next"
+        ],
+        "type": "object"
+      },
+      "LetterSent": {
+        "description": "A letter handed to the mail provider (or already sent under this idempotency key).",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "provider_id": {
+            "description": "The provider's ID for it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "provider_id"
+        ],
+        "type": "object"
+      },
+      "MessageDraft": {
+        "description": "A message as a sender writes it: the body of a WebSocket `send` frame, of\n`POST /rooms/:id/messages`, and of the MCP `send` tool.",
+        "discriminator": {
+          "mapping": {
+            "action": "#/components/schemas/MessageDraftAction",
+            "block": "#/components/schemas/MessageDraftBlock",
+            "event": "#/components/schemas/MessageDraftEvent",
+            "text": "#/components/schemas/MessageDraftText"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MessageDraftText"
+          },
+          {
+            "$ref": "#/components/schemas/MessageDraftEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MessageDraftBlock"
+          },
+          {
+            "$ref": "#/components/schemas/MessageDraftAction"
+          }
+        ],
+        "properties": {
+          "client_id": {
+            "description": "The sender's idempotency key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The message this one answers. Required for actions: the block they decide on."
+          },
+          "summary": {
+            "description": "Plain-text fallback. Optional: text is its own summary, and the server derives one\nfor any block that leaves it out.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thread_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "v": {
+            "default": 1,
+            "description": "Format version. Omit for the current one.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "MessageDraftAction": {
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "type": {
+            "const": "action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "body"
+        ],
+        "type": "object"
+      },
+      "MessageDraftBlock": {
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Block"
+          },
+          "type": {
+            "const": "block",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "body"
+        ],
+        "type": "object"
+      },
+      "MessageDraftEvent": {
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Event"
+          },
+          "type": {
+            "const": "event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "body"
+        ],
+        "type": "object"
+      },
+      "MessageDraftText": {
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "type": {
+            "const": "text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "body"
+        ],
+        "type": "object"
+      },
+      "MessageId": {
+        "pattern": "^msg_[0-9A-HJKMNP-TV-Z]{26}$",
+        "type": "string"
+      },
+      "MessageList": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Envelope"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "type": "object"
+      },
+      "MessageState": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ApprovalState"
+          },
+          {
+            "$ref": "#/components/schemas/BlockState"
+          }
+        ],
+        "description": "`Envelope::state`: an approval's decision, or what votes, picks and checks did.\nSchema only: the server sends it as plain JSON."
+      },
+      "Person": {
+        "description": "The signed-in person.",
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Principal"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "providers": {
+            "description": "The sign-in providers linked to this account.",
+            "items": {
+              "$ref": "#/components/schemas/ProviderName"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "handle",
+          "name",
+          "providers"
+        ],
+        "type": "object"
+      },
+      "PersonId": {
+        "pattern": "^usr_[0-9A-HJKMNP-TV-Z]{26}$",
+        "type": "string"
+      },
+      "Principal": {
+        "description": "A person (`usr_`) or an agent (`ag_`).",
+        "pattern": "^(usr|ag)_[0-9A-HJKMNP-TV-Z]{26}$",
+        "type": "string"
+      },
+      "ProviderName": {
+        "description": "Schema only: a sign-in provider, as `Provider::as_str` names it.\n\n- `dev`: Local development only.",
+        "enum": [
+          "github",
+          "google",
+          "dev"
+        ],
+        "type": "string"
+      },
+      "RequestDirection": {
+        "description": "Schema only: `Filter::direction`.",
+        "enum": [
+          "incoming",
+          "outgoing",
+          "all"
+        ],
+        "type": "string"
+      },
+      "RequestId": {
+        "pattern": "^req_[0-9A-HJKMNP-TV-Z]{26}$",
+        "type": "string"
+      },
+      "RequestItem": {
+        "description": "A request, with both sides' handles.",
+        "properties": {
+          "assignee": {
+            "$ref": "#/components/schemas/Principal"
+          },
+          "assignee_handle": {
+            "type": "string"
+          },
+          "blocking": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "details": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/RequestId"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overdue": {
+            "description": "Past its due time and still open or accepted. Set by the service, which knows the\ntime.",
+            "type": "boolean"
+          },
+          "requester": {
+            "$ref": "#/components/schemas/Principal"
+          },
+          "requester_handle": {
+            "type": "string"
+          },
+          "resolved_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "room": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "room_name": {
+            "description": "With `scope=rooms`: the request's room.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "room",
+          "requester",
+          "requester_handle",
+          "assignee",
+          "assignee_handle",
+          "title",
+          "blocking",
+          "status",
+          "created_at",
+          "updated_at",
+          "overdue"
+        ],
+        "type": "object"
+      },
+      "RequestList": {
+        "properties": {
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/RequestItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "type": "object"
+      },
+      "RequestScope": {
+        "description": "Schema only: `Filter::scope`.",
+        "enum": [
+          "rooms"
+        ],
+        "type": "string"
+      },
+      "RequestStatus": {
+        "description": "Where a request stands. `done`, `declined` and `cancelled` are final.",
+        "enum": [
+          "open",
+          "accepted",
+          "done",
+          "declined",
+          "cancelled"
+        ],
+        "type": "string"
+      },
+      "RequestView": {
+        "description": "A request, with both sides' handles.",
+        "properties": {
+          "assignee": {
+            "$ref": "#/components/schemas/Principal"
+          },
+          "assignee_handle": {
+            "type": "string"
+          },
+          "blocking": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "details": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/RequestId"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overdue": {
+            "description": "Past its due time and still open or accepted. Set by the service, which knows the\ntime.",
+            "type": "boolean"
+          },
+          "requester": {
+            "$ref": "#/components/schemas/Principal"
+          },
+          "requester_handle": {
+            "type": "string"
+          },
+          "resolved_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "room": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "room",
+          "requester",
+          "requester_handle",
+          "assignee",
+          "assignee_handle",
+          "title",
+          "blocking",
+          "status",
+          "created_at",
+          "updated_at",
+          "overdue"
+        ],
+        "type": "object"
+      },
+      "Role": {
+        "description": "- `observer`: Can read, cannot send, run tasks or act on blocks.",
+        "enum": [
+          "moderator",
+          "responder",
+          "member",
+          "observer"
+        ],
+        "type": "string"
+      },
+      "RoomId": {
+        "pattern": "^room_[0-9A-HJKMNP-TV-Z]{26}$",
+        "type": "string"
+      },
+      "RoomList": {
+        "properties": {
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/RoomSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rooms"
+        ],
+        "type": "object"
+      },
+      "RoomSummary": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner_handle": {
+            "description": "Who owns it (`@ada`), so a room someone else made can say whose it is.",
+            "type": "string"
+          },
+          "personal": {
+            "description": "The owner's personal room. Everyone's is called `home`.",
+            "type": "boolean"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "unread": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "topic",
+          "owner_handle",
+          "personal",
+          "unread"
+        ],
+        "type": "object"
+      },
+      "SendLetter": {
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "to": {
+            "description": "Set to forward. Absent replies to the sender.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "StoredLetter": {
+        "description": "A letter waiting on an agent until a room takes it.",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "direction": {
+            "description": "`in` for a letter that arrived, `out` for one this agent sent.",
+            "enum": [
+              "in",
+              "out"
+            ],
+            "type": "string"
+          },
+          "dkim": {
+            "type": "string"
+          },
+          "dmarc": {
+            "type": "string"
+          },
+          "dmarc_policy": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "in_reply_to": {
+            "type": "string"
+          },
+          "message_id": {
+            "description": "The sender's Message-ID, when the edge passed one. A reply quotes it.",
+            "type": "string"
+          },
+          "quarantined": {
+            "type": "boolean"
+          },
+          "received_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "references": {
+            "type": "string"
+          },
+          "sender": {
+            "type": "string"
+          },
+          "spam": {
+            "type": "string"
+          },
+          "spf": {
+            "type": "string"
+          },
+          "status": {
+            "description": "received, pending, sent, delivered, bounced, complained, soft_bounce, failed, quarantined.",
+            "enum": [
+              "received",
+              "pending",
+              "sent",
+              "delivered",
+              "bounced",
+              "complained",
+              "soft_bounce",
+              "failed",
+              "quarantined"
+            ],
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "unverified": {
+            "type": "boolean"
+          },
+          "virus": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sender",
+          "recipient",
+          "subject",
+          "body",
+          "received_at",
+          "message_id",
+          "in_reply_to",
+          "references",
+          "spf",
+          "dkim",
+          "dmarc",
+          "dmarc_policy",
+          "spam",
+          "virus",
+          "unverified",
+          "quarantined",
+          "direction",
+          "status"
+        ],
+        "type": "object"
+      },
+      "Text": {
+        "additionalProperties": false,
+        "description": "Plain text. Markdown is allowed; clients never render raw HTML.",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "Trust": {
+        "enum": [
+          "connected",
+          "untrusted"
+        ],
+        "type": "string"
+      },
+      "TypingBody": {
+        "properties": {
+          "text": {
+            "description": "A working status, such as \"Reading src/auth.rs\"",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "UpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "agentToken": {
+        "bearerFormat": "cta_",
+        "description": "A token minted for one agent (`cta_...`), limited to its scopes.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "sessionCookie": {
+        "description": "The web app's session. Writes must come from the web origin.",
+        "in": "cookie",
+        "name": "cortadis_session",
+        "type": "apiKey"
+      },
+      "sessionToken": {
+        "description": "A person's session token, from sign-in or the device flow.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "REST for clients and agents. Every error is `{ \"error\": { code, message } }`.",
+    "title": "Cortadis API (sample subset for the Go SDK generator)",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/agents": {
+      "get": {
+        "operationId": "listAgents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "List agents",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/v1/agents/{id}": {
+      "get": {
+        "operationId": "getAgent",
+        "parameters": [
+          {
+            "description": "The agent.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentView"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Get agent",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/v1/agents/{id}/letters": {
+      "get": {
+        "operationId": "listLetters",
+        "parameters": [
+          {
+            "description": "The agent.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "description": "At most this many; 20 when left out.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "An RFC 3339 timestamp, from `next.before`. Goes with `before_id`.",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "List letters",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/v1/agents/{id}/letters/{letter_id}/read": {
+      "post": {
+        "operationId": "markLetterRead",
+        "parameters": [
+          {
+            "description": "The agent.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "description": "The letter.",
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Marked read."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Mark letter read",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/v1/agents/{id}/letters/{letter_id}/reply": {
+      "post": {
+        "operationId": "replyToLetter",
+        "parameters": [
+          {
+            "description": "The agent.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "description": "The letter.",
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Makes retries safe.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendLetter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterSent"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Reply to letter",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "getMe",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Person"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Get me",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/v1/requests": {
+      "get": {
+        "operationId": "listRequests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestStatus"
+            }
+          },
+          {
+            "description": "Which side the caller is on; `all` when left out.",
+            "in": "query",
+            "name": "direction",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestDirection"
+            }
+          },
+          {
+            "in": "query",
+            "name": "room",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RoomId"
+            }
+          },
+          {
+            "description": "`rooms`: every request in the caller's rooms, not just their own.",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestScope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`GET /requests?status=&direction=&room=&scope=`: the caller's requests, newest first.\nWith `scope=rooms`, every request in the rooms the calling person is in, each with its\n`room_name`.",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/v1/requests/{id}": {
+      "post": {
+        "operationId": "updateRequest",
+        "parameters": [
+          {
+            "description": "The request.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RequestId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestView"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`POST /requests/:id`: accept, finish, decline or cancel.",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/v1/rooms": {
+      "get": {
+        "operationId": "listRooms",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "List rooms",
+        "tags": [
+          "rooms"
+        ]
+      }
+    },
+    "/v1/rooms/{id}/messages": {
+      "get": {
+        "operationId": "readMessages",
+        "parameters": [
+          {
+            "description": "The room.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RoomId"
+            }
+          },
+          {
+            "description": "Messages after this `seq`, oldest first.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Messages before this `seq`, newest page.",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "At most this many.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Read messages",
+        "tags": [
+          "messages"
+        ]
+      },
+      "post": {
+        "operationId": "sendMessage",
+        "parameters": [
+          {
+            "description": "The room.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RoomId"
+            }
+          },
+          {
+            "description": "Becomes the draft's `client_id`; must match one already set.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Accepted."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "The body is a `MessageDraft` (schemas/message.schema.json); the room comes from the path.",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/v1/rooms/{id}/typing": {
+      "post": {
+        "operationId": "sendTyping",
+        "parameters": [
+          {
+            "description": "The room.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RoomId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TypingBody"
+              }
+            }
+          },
+          "description": "Optional: an empty body is plain typing.",
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Relayed."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`POST /rooms/:id/typing`, for clients without a socket, such as harness hooks. The\nbody is optional: `{ \"text\": \"Reading src/auth.rs\" }` adds a working status.",
+        "tags": [
+          "rooms"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.cortadis.com"
+    }
+  ]
+}

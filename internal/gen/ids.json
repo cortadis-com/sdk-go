@@ -1,0 +1,39 @@
+{
+  "_comment": "IDs the contract leaves as plain strings (no pattern yet). typegen gives each its own named type and specprep types the matching path and query parameters, so one kind of ID cannot be passed where another is expected. Drop an entry once the contract types it.",
+  "types": {
+    "FileID": "A stored file.",
+    "GrantID": "A connected app's grant.",
+    "LetterID": "A letter in an agent's mailbox.",
+    "MachineID": "A registered machine.",
+    "OrgID": "An organization.",
+    "SessionID": "A sign-in session.",
+    "TaskID": "A task run."
+  },
+  "properties": {
+    "FileResource.id": "FileID",
+    "UploadStarted.id": "FileID",
+    "GrantView.id": "GrantID",
+    "LetterCursor.before_id": "LetterID",
+    "LetterSent.id": "LetterID",
+    "StoredLetter.id": "LetterID",
+    "MachineView.id": "MachineID",
+    "OrgDetail.id": "OrgID",
+    "OrgView.id": "OrgID",
+    "SessionView.id": "SessionID",
+    "TaskStarted.id": "TaskID",
+    "TaskView.id": "TaskID",
+    "MailApproval.agent_id": "AgentID",
+    "MailCounts.agent_id": "AgentID",
+    "NoticeView.agent_id": "AgentID"
+  },
+  "params": [
+    {"prefix": "/v1/agents/{id}/letters", "param": "letter_id", "type": "LetterID"},
+    {"prefix": "/v1/agents/{id}/letters", "param": "before_id", "type": "LetterID"},
+    {"prefix": "/v1/connections/{grant}", "param": "grant", "type": "GrantID"},
+    {"prefix": "/v1/files/{id}", "param": "id", "type": "FileID"},
+    {"prefix": "/v1/machines/{id}", "param": "id", "type": "MachineID"},
+    {"prefix": "/v1/orgs/{id}", "param": "id", "type": "OrgID"},
+    {"prefix": "/v1/sessions/{id}", "param": "id", "type": "SessionID"},
+    {"prefix": "/v1/tasks/{id}", "param": "id", "type": "TaskID"}
+  ]
+}
