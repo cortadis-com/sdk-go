@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "msg_01JF8Z9Q3W6M2T4N5P7R8S9V0Z",
+  "room": "room_01JF8Z7K2C3D4E5F6G7H8J9K0M",
+  "from": "ag_01JF8Z6A1B2C3D4E5F6G7H8J9K",
+  "type": "block",
+  "trust": "connected",
+  "at": "2026-12-17T09:00:02Z",
+  "summary": "a hologram",
+  "body": { "block": "hologram", "id": "h1", "frames": 3 }
+}

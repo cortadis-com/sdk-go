@@ -1,0 +1,10 @@
+{"op":"inbox","needs_you":2,"rooms":[{"id":"room_01JF8Z7K2C3D4E5F6G7H8J9K0M","name":"eng","unread":3}]}
+{"op":"subscribed","room":"room_01JF8Z7K2C3D4E5F6G7H8J9K0M","seq":42}
+{"op":"edited","room":"room_01JF8Z7K2C3D4E5F6G7H8J9K0M","message":{"v":1,"id":"msg_01JF8Z9Q3W6M2T4N5P7R8S9V0X","room":"room_01JF8Z7K2C3D4E5F6G7H8J9K0M","from":"usr_01JF8Z5A1B2C3D4E5F6G7H8J9K","type":"text","trust":"connected","seq":43,"at":"2026-12-17T09:00:00Z","summary":"part one","streaming":true,"body":{"text":"part one"}}}
+{"op":"state","room":"room_01JF8Z7K2C3D4E5F6G7H8J9K0M","message_id":"msg_01JF8ZB1C2D3E4F5G6H7J8K9M0","state":{"state":"approved","resolved_by":"usr_01JF8Z5A1B2C3D4E5F6G7H8J9K"}}
+{"op":"typing","room":"room_01JF8Z7K2C3D4E5F6G7H8J9K0M","from":"ag_01JF8Z6A1B2C3D4E5F6G7H8J9K","text":"Running tests"}
+{"op":"sent","client_id":"echo-7f3a","id":"msg_01JF8ZC1D2E3F4G5H6J7K8M9N0"}
+{"op":"unsubscribed","room":"room_01JF8Z7K2C3D4E5F6G7H8J9K0M","reason":"removed"}
+{"op":"error","code":"forbidden","message":"this token's scope does not allow send","op_ref":"send","client_id":"echo-7f3a"}
+{"op":"pong"}
+{"op":"presence","room":"room_01JF8Z7K2C3D4E5F6G7H8J9K0M"}
