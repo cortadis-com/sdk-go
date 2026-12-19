@@ -238,7 +238,7 @@ type field struct {
 	Go       string
 	Type     string // Go type expression
 	Doc      string
-	Optional bool // omitempty
+	Optional bool   // omitempty
 	Union    string // the union interface this field holds, or []-of it
 	Slice    bool
 }
@@ -277,21 +277,14 @@ type gen struct {
 	ids idTypes
 	// variantKey is the tag key of every schema that is a variant of a tagged union.
 	variantKey map[string]string
-	defs  map[string]*Schema
-	types map[string]*typ
-	order []string
+	defs       map[string]*Schema
+	types      map[string]*typ
+	order      []string
 }
 
 func refName(ref string) string {
 	i := strings.LastIndex(ref, "/")
 	return ref[i+1:]
-}
-
-func (g *gen) resolve(s *Schema) *Schema {
-	for s != nil && s.Ref != "" && s.Properties == nil {
-		s = g.defs[refName(s.Ref)]
-	}
-	return s
 }
 
 func (g *gen) add(t *typ) *typ {

@@ -21,6 +21,7 @@ var ErrNotConnected = errors.New("cortadis: socket not connected")
 const (
 	closeRevoked  websocket.StatusCode = 4401
 	readLimit                          = 8 << 20
+	writeTimeout                       = 10 * time.Second
 	defaultPing                        = 30 * time.Second
 	defaultPong                        = 10 * time.Second
 	reconnectBase                      = time.Second
@@ -308,12 +309,20 @@ func subscribeFrame(room RoomID, cur *roomCursor) ClientFrame {
 	return s
 }
 
+// writeFrame writes f. The websocket library closes the connection when a write's
+// context is cancelled mid-write, so a cancelled caller (a handler that just returned)
+// must not take the shared connection down: the write gets its own deadline instead.
 func writeFrame(ctx context.Context, conn *websocket.Conn, f ClientFrame) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	data, err := json.Marshal(f)
 	if err != nil {
 		return err
 	}
-	return conn.Write(ctx, websocket.MessageText, data)
+	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	defer cancel()
+	return conn.Write(wctx, websocket.MessageText, data)
 }
 
 // write sends f on the current connection, or returns ErrNotConnected.

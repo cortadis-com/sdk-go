@@ -1,0 +1,1 @@
+{ "error": { "code": "forbidden", "message": "this token's scope does not allow send" } }
