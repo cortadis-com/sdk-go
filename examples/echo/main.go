@@ -17,7 +17,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/cortadis-com/cortadis/sdks/go/cortadis"
+	"github.com/cortadis-com/sdk-go/cortadis"
 )
 
 func main() {

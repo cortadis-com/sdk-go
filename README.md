@@ -6,7 +6,7 @@ requests and letters, and stops when you tell it to.
 Status: preview (#178). Not published yet; the module path may change.
 
 ```
-go get github.com/cortadis-com/cortadis/sdks/go
+go get github.com/cortadis-com/sdk-go
 ```
 
 Go 1.22 or newer.
@@ -147,7 +147,7 @@ runs `internal/gen/generate.sh`, which writes:
   constructor names changed, so they do not clash with `NewClient`.
 - `cortadis/routes_gen.go`: the operations that take an `Idempotency-Key`.
 
-It reads `schemas/` at the repo root, or `testdata/sample` when those are missing.
+It reads the pinned copy in `schemas/` (see Schemas below).
 CI fails when the generated files are out of date.
 
 ## Checks
@@ -165,3 +165,18 @@ The tests run against a mock server (REST and socket) and JSON fixtures in
 ## Not yet
 
 - Contract tests against a real local server.
+
+## Schemas
+
+The contract comes from [`cortadis-com/schemas`](https://github.com/cortadis-com/schemas),
+pinned by tag. `SCHEMAS_VERSION` holds the tag and `schemas/` a committed copy of its
+files; generation reads only from there.
+
+```sh
+scripts/sync-schemas v0.2.0   # pin a new tag (no argument: re-download the pinned one)
+```
+
+then regenerate and commit. CI fails when the committed copy or the generated code is
+stale. A new schemas release opens a bump PR automatically (`.github/workflows/schemas-bump.yml`,
+triggered by `repository_dispatch` type `schemas-released` from the server repo, or run it
+by hand with a tag).

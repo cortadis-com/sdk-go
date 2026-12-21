@@ -1,0 +1,74 @@
+name: schemas-bump
+
+# Pins a new cortadis-com/schemas tag, regenerates from it and opens a PR.
+# Sent by cortadis-com/cortadis (schemas-publish.yml) as repository_dispatch
+# "schemas-released" with {"tag": "vX.Y.Z"}, or run by hand with a tag.
+#
+# A PR opened with GITHUB_TOKEN does not trigger other workflows, so this job runs the
+# checks itself and reports the result in the PR body (and fails when they fail).
+on:
+  repository_dispatch:
+    types: [schemas-released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "cortadis-com/schemas tag, e.g. v0.2.0"
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: schemas-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.client_payload.tag || inputs.tag }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Validate tag
+        run: |
+          printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
+            || { echo "::error::not a semver tag: '$TAG'"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Sync schemas
+        run: scripts/sync-schemas "$TAG"
+      - name: Regenerate
+        run: go generate ./...
+      - name: Check
+        id: check
+        continue-on-error: true
+        run: go vet ./... && go test -race -count=1 ./...
+      - name: Open PR
+        run: |
+          if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
+            echo "::notice::already at $TAG, nothing to do"; exit 0
+          fi
+          branch="schemas/$TAG"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add -A
+          git commit -m "Bump schemas to $TAG"
+          git push -f origin "$branch"
+          result="${{ steps.check.outcome }}"
+          body="Pins cortadis-com/schemas [$TAG](https://github.com/cortadis-com/schemas/releases/tag/$TAG) and regenerates.
+
+          Checks in the bump job: **$result**. A failure usually means a breaking contract change that needs code changes on this branch."
+          if gh pr view "$branch" >/dev/null 2>&1; then
+            gh pr edit "$branch" --body "$body"
+          else
+            gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" \
+              --title "Bump schemas to $TAG" --body "$body"
+          fi
+      - name: Fail when checks failed
+        if: steps.check.outcome == 'failure'
+        run: exit 1
