@@ -1,0 +1,56 @@
+name: ci
+
+# gofmt, vet, staticcheck and race tests, plus a check that the generated code matches
+# the pinned contract in schemas/ (SCHEMAS_VERSION).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: go ${{ matrix.go }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Go the module supports, and the newest.
+        go: ["1.22", "stable"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache-dependency-path: go.sum
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: go vet
+        run: go vet ./...
+      - name: staticcheck
+        if: matrix.go == 'stable'
+        run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
+      # Includes TestNoUntypedPublicAPI: no any or interface{} in the exported API.
+      - name: go test -race
+        run: go test -race -count=1 ./...
+      - name: pinned schemas are intact
+        if: matrix.go == 'stable'
+        run: |
+          scripts/sync-schemas
+          git diff --exit-code -- schemas SCHEMAS_VERSION
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The generated types and client must match schemas/openapi.json and
+      # schemas/socket.schema.json.
+      - name: generated code is current
+        if: matrix.go == 'stable'
+        run: |
+          go generate ./...
+          git diff --exit-code -- . || { echo "run 'go generate ./...' and commit"; exit 1; }

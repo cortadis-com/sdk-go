@@ -1,0 +1,30 @@
+#!/bin/sh
+# Download the Cortadis contract at a tag of cortadis-com/schemas into ./schemas and
+# record the tag in ./SCHEMAS_VERSION. Generation reads ./schemas only.
+#
+#   scripts/sync-schemas           # re-download the tag in SCHEMAS_VERSION
+#   scripts/sync-schemas v0.2.0    # pin a new tag
+#
+# Set GITHUB_TOKEN to raise rate limits (or to read the repo while it is private).
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+repo=${SCHEMAS_REPO:-cortadis-com/schemas}
+tag=${1:-$(cat "$root/SCHEMAS_VERSION" 2>/dev/null || true)}
+[ -n "$tag" ] || { echo "usage: scripts/sync-schemas <tag>" >&2; exit 2; }
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+for f in openapi.json socket.schema.json message.schema.json; do
+	url="https://api.github.com/repos/$repo/contents/$f?ref=$tag"
+	if [ -n "${GITHUB_TOKEN:-}" ]; then
+		curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github.raw" "$url" -o "$tmp/$f"
+	else
+		curl -fsSL -H "Accept: application/vnd.github.raw" "$url" -o "$tmp/$f"
+	fi
+done
+
+mkdir -p "$root/schemas"
+cp "$tmp"/*.json "$root/schemas/"
+printf '%s\n' "$tag" > "$root/SCHEMAS_VERSION"
+echo "schemas: $repo@$tag"

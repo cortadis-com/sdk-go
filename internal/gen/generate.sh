@@ -1,18 +1,19 @@
 #!/bin/sh
 # Regenerates cortadis/types_gen.go (typegen) and cortadis/rest_gen.go (oapi-codegen)
-# from the contract. Run it with `go generate ./...` from sdks/go.
+# from the contract. Run it with `go generate ./...` from the repo root.
 #
-# The contract is schemas/openapi.json and schemas/socket.schema.json at the repo root.
-# Until both exist there, the sample in testdata/sample stands in for them.
+# The contract is the pinned copy in schemas/ (see SCHEMAS_VERSION and
+# scripts/sync-schemas). Set CORTADIS_SCHEMAS to generate from another directory.
 set -eu
 cd "$(dirname "$0")/../.."
 if [ -n "${CORTADIS_SCHEMAS:-}" ]; then
 	schemas=$CORTADIS_SCHEMAS
-elif [ -f ../../schemas/openapi.json ] && [ -f ../../schemas/socket.schema.json ]; then
-	schemas=../../schemas
 else
-	schemas=testdata/sample
+	schemas=schemas
 fi
+for f in openapi.json socket.schema.json; do
+	[ -f "$schemas/$f" ] || { echo "missing $schemas/$f: run scripts/sync-schemas" >&2; exit 1; }
+done
 echo "generating from $schemas" >&2
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

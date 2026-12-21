@@ -1,0 +1,1335 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MessageDraft",
+  "description": "A message as a sender writes it: the body of a WebSocket `send` frame, of\n`POST /rooms/:id/messages`, and of the MCP `send` tool.",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "description": "The sender's idempotency key.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "correlation_id": {
+      "description": "The message this one answers. Required for actions: the block they decide on.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MessageId"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "summary": {
+      "description": "Plain-text fallback. Optional: text is its own summary, and the server derives one\nfor any block that leaves it out.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "thread_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "v": {
+      "description": "Format version. Omit for the current one.",
+      "type": "integer",
+      "format": "uint16",
+      "default": 1,
+      "maximum": 65535,
+      "minimum": 0
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Text"
+        },
+        "type": {
+          "type": "string",
+          "const": "text"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Event"
+        },
+        "type": {
+          "type": "string",
+          "const": "event"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Block"
+        },
+        "type": {
+          "type": "string",
+          "const": "block"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Action"
+        },
+        "type": {
+          "type": "string",
+          "const": "action"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ]
+    }
+  ],
+  "$defs": {
+    "Action": {
+      "description": "A decision on the block named by the message's `correlation_id`.",
+      "oneOf": [
+        {
+          "description": "On an `approval`.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "approve"
+            }
+          },
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "description": "On an `approval`.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "deny"
+            }
+          },
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "description": "On a `poll`.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "vote"
+            },
+            "option_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "option_id"
+          ]
+        },
+        {
+          "description": "On a `slots` block.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "pick_slot"
+            },
+            "slot_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "slot_id"
+          ]
+        },
+        {
+          "description": "On a `checklist`.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "check"
+            },
+            "item_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "item_id"
+          ]
+        },
+        {
+          "description": "On a `checklist`.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "uncheck"
+            },
+            "item_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "item_id"
+          ]
+        }
+      ]
+    },
+    "AgendaItem": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "RFC 3339 time.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "label": {
+          "type": "string"
+        },
+        "tag": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "label"
+      ]
+    },
+    "Airport": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "RFC 3339 departure or arrival time, in the airport's offset.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "city": {
+          "type": "string"
+        },
+        "code": {
+          "description": "IATA code, such as `SFO`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "city",
+        "at"
+      ]
+    },
+    "Amount": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "amount"
+      ]
+    },
+    "Bar": {
+      "type": "object",
+      "properties": {
+        "after": {
+          "type": "number",
+          "format": "double"
+        },
+        "before": {
+          "type": "number",
+          "format": "double"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "before",
+        "after"
+      ]
+    },
+    "Block": {
+      "description": "A rich card, picked by `block`.\n\nReaders decode a `block` they don't know as [`Block::Unknown`], keeping its JSON, so\none new block kind never makes a whole message body unreadable; render the summary\nfor it. Writers can't send one: validation refuses it. The derive is `remote = \"Self\"`\nso the impls below can add that fallback and still report the known kinds' errors.",
+      "oneOf": [
+        {
+          "description": "The tools an agent used.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "tools"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "items"
+          ]
+        },
+        {
+          "description": "A task's progress. Later `task` blocks with the same `id` supersede earlier ones.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "task"
+            },
+            "id": {
+              "type": "string"
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Step"
+              }
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "id",
+            "title",
+            "steps"
+          ]
+        },
+        {
+          "description": "A request for a person to approve or deny a step. Answered with `approve` or `deny`.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "approval"
+            },
+            "body": {
+              "description": "Why the agent wants to run it.",
+              "type": "string"
+            },
+            "command": {
+              "type": "string"
+            },
+            "task": {
+              "description": "The task this step belongs to, if any.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "command",
+            "body"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "terminal"
+            },
+            "command": {
+              "type": "string"
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "output": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "command",
+            "output",
+            "ok"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "files"
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/FileChange"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "files"
+          ]
+        },
+        {
+          "description": "One file before and after.",
+          "type": "object",
+          "properties": {
+            "after": {
+              "type": "string"
+            },
+            "before": {
+              "type": "string"
+            },
+            "block": {
+              "type": "string",
+              "const": "diff"
+            },
+            "name": {
+              "description": "The file path.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "name",
+            "before",
+            "after"
+          ]
+        },
+        {
+          "description": "A snapshot of a pull request when it was posted.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "pr"
+            },
+            "branch": {
+              "type": "string"
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/PrCheck"
+              }
+            },
+            "number": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "reviewers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "number",
+            "title",
+            "branch",
+            "checks",
+            "reviewers"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "images"
+            },
+            "images": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Image"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "images"
+          ]
+        },
+        {
+          "description": "Before-and-after bars.",
+          "type": "object",
+          "properties": {
+            "bars": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Bar"
+              }
+            },
+            "block": {
+              "type": "string",
+              "const": "chart"
+            },
+            "title": {
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "title",
+            "unit",
+            "bars"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "attendees": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "block": {
+              "type": "string",
+              "const": "meeting"
+            },
+            "title": {
+              "type": "string"
+            },
+            "when": {
+              "description": "RFC 3339 start time; clients show it in the viewer's time zone.",
+              "type": "string",
+              "format": "date-time"
+            },
+            "where": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "title",
+            "when",
+            "where",
+            "attendees"
+          ]
+        },
+        {
+          "description": "A question with options. Answered with `vote`; tallies are a view.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "poll"
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Choice"
+              }
+            },
+            "question": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "question",
+            "options"
+          ]
+        },
+        {
+          "description": "Items to tick off. Answered with `check` and `uncheck`; marks are a view.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "checklist"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Choice"
+              }
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "title",
+            "items"
+          ]
+        },
+        {
+          "description": "Times to pick from. Answered with `pick_slot`.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "slots"
+            },
+            "prompt": {
+              "type": "string"
+            },
+            "slots": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Slot"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "prompt",
+            "slots"
+          ]
+        },
+        {
+          "description": "A receipt and how it's split. Amounts are integers in the currency's minor unit\n(cents for USD), so nothing is lost to floating point.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "receipt"
+            },
+            "currency": {
+              "description": "ISO 4217 code, such as `USD`.",
+              "type": "string"
+            },
+            "image": {
+              "description": "An https URL of the receipt photo.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Amount"
+              }
+            },
+            "place": {
+              "type": "string"
+            },
+            "split": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Share"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "place",
+            "currency",
+            "lines",
+            "split"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "airline": {
+              "type": "string"
+            },
+            "block": {
+              "type": "string",
+              "const": "flight"
+            },
+            "from": {
+              "$ref": "#/$defs/Airport"
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "number": {
+              "type": "string"
+            },
+            "seat": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "to": {
+              "$ref": "#/$defs/Airport"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "airline",
+            "number",
+            "from",
+            "to"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "agenda"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/AgendaItem"
+              }
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "title",
+            "items"
+          ]
+        },
+        {
+          "description": "A self-contained page. Clients show it in a sandboxed frame: scripts may run,\nbut they get no cookies, no parent page, and no network.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "html"
+            },
+            "html": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "id",
+            "title",
+            "html"
+          ]
+        },
+        {
+          "description": "A Mermaid diagram. Clients render it with HTML labels disabled, inside a\nsandboxed frame.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "mermaid"
+            },
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "id",
+            "title",
+            "source"
+          ]
+        },
+        {
+          "description": "A Markdown document. Clients never render raw HTML in it.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "doc"
+            },
+            "id": {
+              "type": "string"
+            },
+            "markdown": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "id",
+            "title",
+            "markdown"
+          ]
+        },
+        {
+          "description": "An SVG drawing. Clients show it in a frame with scripts disabled.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "svg"
+            },
+            "id": {
+              "type": "string"
+            },
+            "svg": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "id",
+            "title",
+            "svg"
+          ]
+        },
+        {
+          "description": "A source file to read, not to run.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "code"
+            },
+            "id": {
+              "type": "string"
+            },
+            "language": {
+              "description": "A short language name, such as `rust` or `tsx`.",
+              "type": "string"
+            },
+            "path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "id",
+            "title",
+            "language",
+            "source"
+          ]
+        },
+        {
+          "description": "A Notion-style table: typed columns and rows of cells. Clients draw the cells\nthemselves, so a cell cannot carry markup.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "table"
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Column"
+              }
+            },
+            "id": {
+              "type": "string"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Row"
+              }
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "id",
+            "title",
+            "columns",
+            "rows"
+          ]
+        },
+        {
+          "description": "A Vega-Lite spec. Inline data only: a `url` anywhere in the spec is rejected,\nand clients render it in a sandboxed frame with no network.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "vega"
+            },
+            "id": {
+              "type": "string"
+            },
+            "spec": true,
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "id",
+            "title",
+            "spec"
+          ]
+        },
+        {
+          "description": "An uploaded file. The bytes live in object storage; clients fetch them\nwith a signed URL from `GET /files/:id`, never from this block.",
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string",
+              "const": "file"
+            },
+            "file": {
+              "description": "`file_` id of the stored object.",
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "$ref": "#/$defs/UploadKind"
+            },
+            "media_type": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "block",
+            "id",
+            "file",
+            "name",
+            "media_type",
+            "kind"
+          ]
+        }
+      ]
+    },
+    "Cell": {
+      "description": "One cell. `text` holds a text, number, url, date (`YYYY-MM-DD`), checkbox\n(`true` or `false`) or a single option id. `options` holds a multi-select.",
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "column"
+      ]
+    },
+    "CheckState": {
+      "type": "string",
+      "enum": [
+        "passed",
+        "running",
+        "failed"
+      ]
+    },
+    "Choice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label"
+      ]
+    },
+    "Column": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ColumnKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "options": {
+          "description": "Options for `select`, `multi_select` and `status`. Empty for the other kinds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ColumnOption"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ]
+    },
+    "ColumnKind": {
+      "type": "string",
+      "enum": [
+        "text",
+        "number",
+        "checkbox",
+        "url",
+        "date",
+        "select",
+        "multi_select",
+        "status"
+      ]
+    },
+    "ColumnOption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "tone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tone"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label"
+      ]
+    },
+    "Event": {
+      "description": "A system line. Only the server writes these.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "text"
+      ]
+    },
+    "FileChange": {
+      "type": "object",
+      "properties": {
+        "add": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "del": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/FileStatus"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "status",
+        "add",
+        "del"
+      ]
+    },
+    "FileStatus": {
+      "type": "string",
+      "enum": [
+        "added",
+        "modified",
+        "deleted"
+      ]
+    },
+    "Image": {
+      "type": "object",
+      "properties": {
+        "alt": {
+          "type": "string"
+        },
+        "caption": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "src": {
+          "description": "An https URL.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "src",
+        "alt"
+      ]
+    },
+    "MessageId": {
+      "type": "string",
+      "pattern": "^msg_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "PrCheck": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/CheckState"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "state"
+      ]
+    },
+    "Row": {
+      "type": "object",
+      "properties": {
+        "cells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Cell"
+          }
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "cells"
+      ]
+    },
+    "Share": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "handle": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "handle",
+        "amount"
+      ]
+    },
+    "Slot": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "RFC 3339 start time.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "at"
+      ]
+    },
+    "Step": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/StepState"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "state"
+      ]
+    },
+    "StepState": {
+      "type": "string",
+      "enum": [
+        "done",
+        "active",
+        "waiting",
+        "todo"
+      ]
+    },
+    "Text": {
+      "description": "Plain text. Markdown is allowed; clients never render raw HTML.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "text"
+      ]
+    },
+    "Tone": {
+      "description": "Notion's property colors, mapped onto the app's palette by the client.",
+      "type": "string",
+      "enum": [
+        "gray",
+        "brown",
+        "orange",
+        "yellow",
+        "green",
+        "blue",
+        "purple",
+        "pink",
+        "red"
+      ]
+    },
+    "UploadKind": {
+      "description": "What an upload is. Artifact sources are stored as files too, but they are\nnot this kind: they stay their own blocks.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "image",
+            "video",
+            "pdf",
+            "docx"
+          ]
+        },
+        {
+          "description": "A zip, tar or gzipped tar. Kept as uploaded; its listing is what agents read.",
+          "type": "string",
+          "const": "archive"
+        }
+      ]
+    }
+  }
+}

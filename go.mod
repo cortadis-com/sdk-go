@@ -1,4 +1,4 @@
-module github.com/cortadis-com/cortadis/sdks/go
+module github.com/cortadis-com/sdk-go
 
 go 1.22
 

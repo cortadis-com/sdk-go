@@ -1,0 +1,2738 @@
+{
+  "$defs": {
+    "Ack": {
+      "properties": {
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        },
+        "seq": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "room",
+        "seq"
+      ],
+      "type": "object"
+    },
+    "Action": {
+      "description": "A decision on the block named by the message's `correlation_id`.",
+      "discriminator": {
+        "mapping": {
+          "approve": "#/$defs/ActionApprove",
+          "check": "#/$defs/ActionCheck",
+          "deny": "#/$defs/ActionDeny",
+          "pick_slot": "#/$defs/ActionPickSlot",
+          "uncheck": "#/$defs/ActionUncheck",
+          "vote": "#/$defs/ActionVote"
+        },
+        "propertyName": "action"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ActionApprove"
+        },
+        {
+          "$ref": "#/$defs/ActionDeny"
+        },
+        {
+          "$ref": "#/$defs/ActionVote"
+        },
+        {
+          "$ref": "#/$defs/ActionPickSlot"
+        },
+        {
+          "$ref": "#/$defs/ActionCheck"
+        },
+        {
+          "$ref": "#/$defs/ActionUncheck"
+        }
+      ]
+    },
+    "ActionApprove": {
+      "description": "On an `approval`.",
+      "properties": {
+        "action": {
+          "const": "approve",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "type": "object"
+    },
+    "ActionCheck": {
+      "description": "On a `checklist`.",
+      "properties": {
+        "action": {
+          "const": "check",
+          "type": "string"
+        },
+        "item_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "item_id"
+      ],
+      "type": "object"
+    },
+    "ActionDeny": {
+      "description": "On an `approval`.",
+      "properties": {
+        "action": {
+          "const": "deny",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "type": "object"
+    },
+    "ActionPickSlot": {
+      "description": "On a `slots` block.",
+      "properties": {
+        "action": {
+          "const": "pick_slot",
+          "type": "string"
+        },
+        "slot_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "slot_id"
+      ],
+      "type": "object"
+    },
+    "ActionUncheck": {
+      "description": "On a `checklist`.",
+      "properties": {
+        "action": {
+          "const": "uncheck",
+          "type": "string"
+        },
+        "item_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "item_id"
+      ],
+      "type": "object"
+    },
+    "ActionVote": {
+      "description": "On a `poll`.",
+      "properties": {
+        "action": {
+          "const": "vote",
+          "type": "string"
+        },
+        "option_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "option_id"
+      ],
+      "type": "object"
+    },
+    "AgendaItem": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "RFC 3339 time.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "tag": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "label"
+      ],
+      "type": "object"
+    },
+    "AgentId": {
+      "pattern": "^ag_[0-9A-HJKMNP-TV-Z]{26}$",
+      "type": "string"
+    },
+    "Airport": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "RFC 3339 departure or arrival time, in the airport's offset.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "code": {
+          "description": "IATA code, such as `SFO`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "city",
+        "at"
+      ],
+      "type": "object"
+    },
+    "Amount": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "amount"
+      ],
+      "type": "object"
+    },
+    "ApprovalDecision": {
+      "enum": [
+        "pending",
+        "approved",
+        "denied"
+      ],
+      "type": "string"
+    },
+    "ApprovalState": {
+      "properties": {
+        "resolved_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Principal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who decided. Absent while pending."
+        },
+        "state": {
+          "$ref": "#/$defs/ApprovalDecision"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
+    "Bar": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "format": "double",
+          "type": "number"
+        },
+        "before": {
+          "format": "double",
+          "type": "number"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "before",
+        "after"
+      ],
+      "type": "object"
+    },
+    "Block": {
+      "description": "A rich card, picked by `block`.\n\nReaders decode a `block` they don't know as [`Block::Unknown`], keeping its JSON, so\none new block kind never makes a whole message body unreadable; render the summary\nfor it. Writers can't send one: validation refuses it. The derive is `remote = \"Self\"`\nso the impls below can add that fallback and still report the known kinds' errors.",
+      "discriminator": {
+        "mapping": {
+          "agenda": "#/$defs/BlockAgenda",
+          "approval": "#/$defs/BlockApproval",
+          "chart": "#/$defs/BlockChart",
+          "checklist": "#/$defs/BlockChecklist",
+          "code": "#/$defs/BlockCode",
+          "diff": "#/$defs/BlockDiff",
+          "doc": "#/$defs/BlockDoc",
+          "file": "#/$defs/BlockFile",
+          "files": "#/$defs/BlockFiles",
+          "flight": "#/$defs/BlockFlight",
+          "html": "#/$defs/BlockHtml",
+          "images": "#/$defs/BlockImages",
+          "meeting": "#/$defs/BlockMeeting",
+          "mermaid": "#/$defs/BlockMermaid",
+          "poll": "#/$defs/BlockPoll",
+          "pr": "#/$defs/BlockPr",
+          "receipt": "#/$defs/BlockReceipt",
+          "slots": "#/$defs/BlockSlots",
+          "svg": "#/$defs/BlockSvg",
+          "table": "#/$defs/BlockTable",
+          "task": "#/$defs/BlockTask",
+          "terminal": "#/$defs/BlockTerminal",
+          "tools": "#/$defs/BlockTools",
+          "vega": "#/$defs/BlockVega"
+        },
+        "propertyName": "block"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/BlockTools"
+        },
+        {
+          "$ref": "#/$defs/BlockTask"
+        },
+        {
+          "$ref": "#/$defs/BlockApproval"
+        },
+        {
+          "$ref": "#/$defs/BlockTerminal"
+        },
+        {
+          "$ref": "#/$defs/BlockFiles"
+        },
+        {
+          "$ref": "#/$defs/BlockDiff"
+        },
+        {
+          "$ref": "#/$defs/BlockPr"
+        },
+        {
+          "$ref": "#/$defs/BlockImages"
+        },
+        {
+          "$ref": "#/$defs/BlockChart"
+        },
+        {
+          "$ref": "#/$defs/BlockMeeting"
+        },
+        {
+          "$ref": "#/$defs/BlockPoll"
+        },
+        {
+          "$ref": "#/$defs/BlockChecklist"
+        },
+        {
+          "$ref": "#/$defs/BlockSlots"
+        },
+        {
+          "$ref": "#/$defs/BlockReceipt"
+        },
+        {
+          "$ref": "#/$defs/BlockFlight"
+        },
+        {
+          "$ref": "#/$defs/BlockAgenda"
+        },
+        {
+          "$ref": "#/$defs/BlockHtml"
+        },
+        {
+          "$ref": "#/$defs/BlockMermaid"
+        },
+        {
+          "$ref": "#/$defs/BlockDoc"
+        },
+        {
+          "$ref": "#/$defs/BlockSvg"
+        },
+        {
+          "$ref": "#/$defs/BlockCode"
+        },
+        {
+          "$ref": "#/$defs/BlockTable"
+        },
+        {
+          "$ref": "#/$defs/BlockVega"
+        },
+        {
+          "$ref": "#/$defs/BlockFile"
+        }
+      ]
+    },
+    "BlockAgenda": {
+      "additionalProperties": false,
+      "properties": {
+        "block": {
+          "const": "agenda",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/AgendaItem"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "title",
+        "items"
+      ],
+      "type": "object"
+    },
+    "BlockApproval": {
+      "additionalProperties": false,
+      "description": "A request for a person to approve or deny a step. Answered with `approve` or `deny`.",
+      "properties": {
+        "block": {
+          "const": "approval",
+          "type": "string"
+        },
+        "body": {
+          "description": "Why the agent wants to run it.",
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "task": {
+          "description": "The task this step belongs to, if any.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "block",
+        "command",
+        "body"
+      ],
+      "type": "object"
+    },
+    "BlockChart": {
+      "additionalProperties": false,
+      "description": "Before-and-after bars.",
+      "properties": {
+        "bars": {
+          "items": {
+            "$ref": "#/$defs/Bar"
+          },
+          "type": "array"
+        },
+        "block": {
+          "const": "chart",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "title",
+        "unit",
+        "bars"
+      ],
+      "type": "object"
+    },
+    "BlockChecklist": {
+      "additionalProperties": false,
+      "description": "Items to tick off. Answered with `check` and `uncheck`; marks are a view.",
+      "properties": {
+        "block": {
+          "const": "checklist",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Choice"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "title",
+        "items"
+      ],
+      "type": "object"
+    },
+    "BlockCode": {
+      "additionalProperties": false,
+      "description": "A source file to read, not to run.",
+      "properties": {
+        "block": {
+          "const": "code",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "language": {
+          "description": "A short language name, such as `rust` or `tsx`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "id",
+        "title",
+        "language",
+        "source"
+      ],
+      "type": "object"
+    },
+    "BlockDiff": {
+      "additionalProperties": false,
+      "description": "One file before and after.",
+      "properties": {
+        "after": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
+        "block": {
+          "const": "diff",
+          "type": "string"
+        },
+        "name": {
+          "description": "The file path.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "name",
+        "before",
+        "after"
+      ],
+      "type": "object"
+    },
+    "BlockDoc": {
+      "additionalProperties": false,
+      "description": "A Markdown document. Clients never render raw HTML in it.",
+      "properties": {
+        "block": {
+          "const": "doc",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "id",
+        "title",
+        "markdown"
+      ],
+      "type": "object"
+    },
+    "BlockFile": {
+      "additionalProperties": false,
+      "description": "An uploaded file. The bytes live in object storage; clients fetch them\nwith a signed URL from `GET /files/:id`, never from this block.",
+      "properties": {
+        "block": {
+          "const": "file",
+          "type": "string"
+        },
+        "file": {
+          "description": "`file_` id of the stored object.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/UploadKind"
+        },
+        "media_type": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "id",
+        "file",
+        "name",
+        "media_type",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "BlockFiles": {
+      "additionalProperties": false,
+      "properties": {
+        "block": {
+          "const": "files",
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/FileChange"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "block",
+        "files"
+      ],
+      "type": "object"
+    },
+    "BlockFlight": {
+      "additionalProperties": false,
+      "properties": {
+        "airline": {
+          "type": "string"
+        },
+        "block": {
+          "const": "flight",
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/$defs/Airport"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "number": {
+          "type": "string"
+        },
+        "seat": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "$ref": "#/$defs/Airport"
+        }
+      },
+      "required": [
+        "block",
+        "airline",
+        "number",
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "BlockHtml": {
+      "additionalProperties": false,
+      "description": "A self-contained page. Clients show it in a sandboxed frame: scripts may run,\nbut they get no cookies, no parent page, and no network.",
+      "properties": {
+        "block": {
+          "const": "html",
+          "type": "string"
+        },
+        "html": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "id",
+        "title",
+        "html"
+      ],
+      "type": "object"
+    },
+    "BlockImages": {
+      "additionalProperties": false,
+      "properties": {
+        "block": {
+          "const": "images",
+          "type": "string"
+        },
+        "images": {
+          "items": {
+            "$ref": "#/$defs/Image"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "block",
+        "images"
+      ],
+      "type": "object"
+    },
+    "BlockMeeting": {
+      "additionalProperties": false,
+      "properties": {
+        "attendees": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "block": {
+          "const": "meeting",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "when": {
+          "description": "RFC 3339 start time; clients show it in the viewer's time zone.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "where": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "title",
+        "when",
+        "where",
+        "attendees"
+      ],
+      "type": "object"
+    },
+    "BlockMermaid": {
+      "additionalProperties": false,
+      "description": "A Mermaid diagram. Clients render it with HTML labels disabled, inside a\nsandboxed frame.",
+      "properties": {
+        "block": {
+          "const": "mermaid",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "id",
+        "title",
+        "source"
+      ],
+      "type": "object"
+    },
+    "BlockPoll": {
+      "additionalProperties": false,
+      "description": "A question with options. Answered with `vote`; tallies are a view.",
+      "properties": {
+        "block": {
+          "const": "poll",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/Choice"
+          },
+          "type": "array"
+        },
+        "question": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "question",
+        "options"
+      ],
+      "type": "object"
+    },
+    "BlockPr": {
+      "additionalProperties": false,
+      "description": "A snapshot of a pull request when it was posted.",
+      "properties": {
+        "block": {
+          "const": "pr",
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/PrCheck"
+          },
+          "type": "array"
+        },
+        "number": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reviewers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "number",
+        "title",
+        "branch",
+        "checks",
+        "reviewers"
+      ],
+      "type": "object"
+    },
+    "BlockReceipt": {
+      "additionalProperties": false,
+      "description": "A receipt and how it's split. Amounts are integers in the currency's minor unit\n(cents for USD), so nothing is lost to floating point.",
+      "properties": {
+        "block": {
+          "const": "receipt",
+          "type": "string"
+        },
+        "currency": {
+          "description": "ISO 4217 code, such as `USD`.",
+          "type": "string"
+        },
+        "image": {
+          "description": "An https URL of the receipt photo.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/Amount"
+          },
+          "type": "array"
+        },
+        "place": {
+          "type": "string"
+        },
+        "split": {
+          "items": {
+            "$ref": "#/$defs/Share"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "block",
+        "place",
+        "currency",
+        "lines",
+        "split"
+      ],
+      "type": "object"
+    },
+    "BlockSlots": {
+      "additionalProperties": false,
+      "description": "Times to pick from. Answered with `pick_slot`.",
+      "properties": {
+        "block": {
+          "const": "slots",
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "slots": {
+          "items": {
+            "$ref": "#/$defs/Slot"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "block",
+        "prompt",
+        "slots"
+      ],
+      "type": "object"
+    },
+    "BlockState": {
+      "properties": {
+        "checked": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Principal"
+          },
+          "description": "Checklist item id -> who checked it.",
+          "type": "object"
+        },
+        "picks": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/Principal"
+            },
+            "type": "array"
+          },
+          "description": "Slot id -> who picked it. One pick per member; picking again moves it.",
+          "type": "object"
+        },
+        "votes": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/Principal"
+            },
+            "type": "array"
+          },
+          "description": "Poll option id -> who voted for it. One vote per member; voting again moves it.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "BlockSvg": {
+      "additionalProperties": false,
+      "description": "An SVG drawing. Clients show it in a frame with scripts disabled.",
+      "properties": {
+        "block": {
+          "const": "svg",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "svg": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "id",
+        "title",
+        "svg"
+      ],
+      "type": "object"
+    },
+    "BlockTable": {
+      "additionalProperties": false,
+      "description": "A Notion-style table: typed columns and rows of cells. Clients draw the cells\nthemselves, so a cell cannot carry markup.",
+      "properties": {
+        "block": {
+          "const": "table",
+          "type": "string"
+        },
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/Row"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "id",
+        "title",
+        "columns",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "BlockTask": {
+      "additionalProperties": false,
+      "description": "A task's progress. Later `task` blocks with the same `id` supersede earlier ones.",
+      "properties": {
+        "block": {
+          "const": "task",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/Step"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "id",
+        "title",
+        "steps"
+      ],
+      "type": "object"
+    },
+    "BlockTerminal": {
+      "additionalProperties": false,
+      "properties": {
+        "block": {
+          "const": "terminal",
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "output": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "command",
+        "output",
+        "ok"
+      ],
+      "type": "object"
+    },
+    "BlockTools": {
+      "additionalProperties": false,
+      "description": "The tools an agent used.",
+      "properties": {
+        "block": {
+          "const": "tools",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "block",
+        "items"
+      ],
+      "type": "object"
+    },
+    "BlockVega": {
+      "additionalProperties": false,
+      "description": "A Vega-Lite spec. Inline data only: a `url` anywhere in the spec is rejected,\nand clients render it in a sandboxed frame with no network.",
+      "properties": {
+        "block": {
+          "const": "vega",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "spec": true,
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "id",
+        "title",
+        "spec"
+      ],
+      "type": "object"
+    },
+    "Cell": {
+      "additionalProperties": false,
+      "description": "One cell. `text` holds a text, number, url, date (`YYYY-MM-DD`), checkbox\n(`true` or `false`) or a single option id. `options` holds a multi-select.",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "column"
+      ],
+      "type": "object"
+    },
+    "CheckState": {
+      "enum": [
+        "passed",
+        "running",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "Choice": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "type": "object"
+    },
+    "ClientFrame": {
+      "description": "A frame the client sends.",
+      "discriminator": {
+        "mapping": {
+          "ack": "#/$defs/ClientFrameAck",
+          "ping": "#/$defs/ClientFramePing",
+          "send": "#/$defs/ClientFrameSend",
+          "subscribe": "#/$defs/ClientFrameSubscribe",
+          "typing": "#/$defs/ClientFrameTyping",
+          "unsubscribe": "#/$defs/ClientFrameUnsubscribe",
+          "update": "#/$defs/ClientFrameUpdate"
+        },
+        "propertyName": "op"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ClientFrameSubscribe"
+        },
+        {
+          "$ref": "#/$defs/ClientFrameUnsubscribe"
+        },
+        {
+          "$ref": "#/$defs/ClientFrameSend"
+        },
+        {
+          "$ref": "#/$defs/ClientFrameUpdate"
+        },
+        {
+          "$ref": "#/$defs/ClientFrameTyping"
+        },
+        {
+          "$ref": "#/$defs/ClientFrameAck"
+        },
+        {
+          "$ref": "#/$defs/ClientFramePing"
+        }
+      ]
+    },
+    "ClientFrameAck": {
+      "$ref": "#/$defs/Ack",
+      "description": "Mark a room read up to `seq`. Answered with `inbox`.",
+      "properties": {
+        "op": {
+          "const": "ack",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "type": "object"
+    },
+    "ClientFramePing": {
+      "description": "Answered with `pong`.",
+      "properties": {
+        "op": {
+          "const": "ping",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "type": "object"
+    },
+    "ClientFrameSend": {
+      "$ref": "#/$defs/SendFrame",
+      "description": "Post a message. Answered with `sent` or an `error` carrying the same `client_id`.\nWith `streaming`, a text message stays open for `update`.",
+      "properties": {
+        "op": {
+          "const": "send",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "type": "object"
+    },
+    "ClientFrameSubscribe": {
+      "$ref": "#/$defs/Subscribe",
+      "description": "Start receiving a room's messages: everything after `after` (or the latest page),\nthen live. Answered with `event`s and then `subscribed`.",
+      "properties": {
+        "op": {
+          "const": "subscribe",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "type": "object"
+    },
+    "ClientFrameTyping": {
+      "$ref": "#/$defs/Typing",
+      "description": "Show others you are typing, with an optional working status.",
+      "properties": {
+        "op": {
+          "const": "typing",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "type": "object"
+    },
+    "ClientFrameUnsubscribe": {
+      "$ref": "#/$defs/Unsubscribe",
+      "description": "Stop receiving a room's messages.",
+      "properties": {
+        "op": {
+          "const": "unsubscribe",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "type": "object"
+    },
+    "ClientFrameUpdate": {
+      "$ref": "#/$defs/UpdateFrame",
+      "description": "Replace or extend a streaming message you sent, or finish it. Answered with\n`updated` or an `error` carrying the same `client_id`; readers get `edited`.",
+      "properties": {
+        "op": {
+          "const": "update",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "type": "object"
+    },
+    "Column": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ColumnKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "options": {
+          "description": "Options for `select`, `multi_select` and `status`. Empty for the other kinds.",
+          "items": {
+            "$ref": "#/$defs/ColumnOption"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ColumnKind": {
+      "enum": [
+        "text",
+        "number",
+        "checkbox",
+        "url",
+        "date",
+        "select",
+        "multi_select",
+        "status"
+      ],
+      "type": "string"
+    },
+    "ColumnOption": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "tone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tone"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "type": "object"
+    },
+    "Envelope": {
+      "description": "A message as the server sends it: in a room's history, and in socket `event` and\n`edited` frames.",
+      "discriminator": {
+        "mapping": {
+          "action": "#/$defs/EnvelopeAction",
+          "block": "#/$defs/EnvelopeBlock",
+          "event": "#/$defs/EnvelopeEvent",
+          "text": "#/$defs/EnvelopeText"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/EnvelopeText"
+        },
+        {
+          "$ref": "#/$defs/EnvelopeEvent"
+        },
+        {
+          "$ref": "#/$defs/EnvelopeBlock"
+        },
+        {
+          "$ref": "#/$defs/EnvelopeAction"
+        }
+      ],
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "client_id": {
+          "description": "The sender's idempotency key; `(room, client_id)` is unique.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "correlation_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MessageId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "from": {
+          "$ref": "#/$defs/Principal"
+        },
+        "from_handle": {
+          "description": "The sender's handle (`@ada`, `@ada/cc`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/MessageId"
+        },
+        "mention_handles": {
+          "description": "The handles of `mentions`, in the same order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mentions": {
+          "description": "The room members this message mentions, as principal IDs. Omitted when empty.",
+          "items": {
+            "$ref": "#/$defs/Principal"
+          },
+          "type": "array"
+        },
+        "quarantine": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quarantine"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set only for an agent reading a stranger's message: its words are withheld (the\ntext is a placeholder), and this says why and what the message is about."
+        },
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        },
+        "seq": {
+          "description": "The room's sequence number for this message.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "session": {
+          "description": "An agent sender's session number. Absent for people.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MessageState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What actions have done to this block: an approval's decision, or poll votes,\nslot picks and checkmarks."
+        },
+        "streaming": {
+          "description": "A text message its sender is still writing. Omitted once finished.",
+          "type": "boolean"
+        },
+        "summary": {
+          "description": "Plain-text fallback for Slack, Discord and text-only agents.",
+          "type": "string"
+        },
+        "thread_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "trust": {
+          "$ref": "#/$defs/Trust"
+        },
+        "v": {
+          "default": 1,
+          "description": "Format version (`content::FORMAT_VERSION`). Records from before it existed are 1.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "room",
+        "from",
+        "trust",
+        "at",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "EnvelopeAction": {
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Action"
+        },
+        "type": {
+          "const": "action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ],
+      "type": "object"
+    },
+    "EnvelopeBlock": {
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Block"
+        },
+        "type": {
+          "const": "block",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ],
+      "type": "object"
+    },
+    "EnvelopeEvent": {
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Event"
+        },
+        "type": {
+          "const": "event",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ],
+      "type": "object"
+    },
+    "EnvelopeText": {
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Text"
+        },
+        "type": {
+          "const": "text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ],
+      "type": "object"
+    },
+    "ErrorCode": {
+      "description": "The stable error codes, the same ones REST uses.",
+      "enum": [
+        "unauthenticated",
+        "forbidden",
+        "not_found",
+        "invalid",
+        "conflict",
+        "rate_limited",
+        "unavailable",
+        "internal"
+      ],
+      "type": "string"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "description": "A system line. Only the server writes these.",
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "Extract": {
+      "description": "A stranger's message reduced to a fixed shape.",
+      "properties": {
+        "action": {
+          "description": "What the sender asks for, in a few words (at most 120 characters). Absent when\nnothing is asked.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entities": {
+          "description": "IDs and handles the message names (`room_...`, `req_...`, `@ada/cc`), at most 10.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "intent": {
+          "$ref": "#/$defs/Intent"
+        },
+        "summary": {
+          "description": "A short, neutral summary, at most 200 characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "intent",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "FileChange": {
+      "additionalProperties": false,
+      "properties": {
+        "add": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "del": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/FileStatus"
+        }
+      },
+      "required": [
+        "path",
+        "status",
+        "add",
+        "del"
+      ],
+      "type": "object"
+    },
+    "FileStatus": {
+      "enum": [
+        "added",
+        "modified",
+        "deleted"
+      ],
+      "type": "string"
+    },
+    "Image": {
+      "additionalProperties": false,
+      "properties": {
+        "alt": {
+          "type": "string"
+        },
+        "caption": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "src": {
+          "description": "An https URL.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "src",
+        "alt"
+      ],
+      "type": "object"
+    },
+    "Intent": {
+      "description": "What a message is for.",
+      "enum": [
+        "question",
+        "request",
+        "meeting",
+        "introduction",
+        "other"
+      ],
+      "type": "string"
+    },
+    "MessageId": {
+      "pattern": "^msg_[0-9A-HJKMNP-TV-Z]{26}$",
+      "type": "string"
+    },
+    "MessageState": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ApprovalState"
+        },
+        {
+          "$ref": "#/$defs/BlockState"
+        }
+      ],
+      "description": "`Envelope::state`: an approval's decision, or what votes, picks and checks did.\nSchema only: the server sends it as plain JSON."
+    },
+    "PrCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/CheckState"
+        }
+      },
+      "required": [
+        "name",
+        "state"
+      ],
+      "type": "object"
+    },
+    "Principal": {
+      "description": "A person (`usr_`) or an agent (`ag_`).",
+      "pattern": "^(usr|ag)_[0-9A-HJKMNP-TV-Z]{26}$",
+      "type": "string"
+    },
+    "Quarantine": {
+      "description": "What the agent sees in place of a stranger's words. Absent on everything else.",
+      "properties": {
+        "extract": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Extract"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when `status` is `extracted`."
+        },
+        "status": {
+          "$ref": "#/$defs/QuarantineStatus"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "type": "object"
+    },
+    "QuarantineStatus": {
+      "description": "- `awaiting_approval`: The reader's owner has not approved this sender yet.\n- `denied`: The reader's owner refused this sender.\n- `extracted`: Approved: `extract` says what the message is about.\n- `withheld`: Approved, but there is no extract: extraction is off, over a rate limit, or the\nmodel's answer did not fit the schema.\n- `capped`: The thread with this stranger's agent ran past its turn or time cap. The owner is\nasked again.\n- `flagged`: The same text reached many rooms at once, the way a prompt worm spreads.",
+      "enum": [
+        "awaiting_approval",
+        "denied",
+        "extracted",
+        "withheld",
+        "capped",
+        "flagged"
+      ],
+      "type": "string"
+    },
+    "RequestId": {
+      "pattern": "^req_[0-9A-HJKMNP-TV-Z]{26}$",
+      "type": "string"
+    },
+    "RequestStatus": {
+      "description": "Where a request stands. `done`, `declined` and `cancelled` are final.",
+      "enum": [
+        "open",
+        "accepted",
+        "done",
+        "declined",
+        "cancelled"
+      ],
+      "type": "string"
+    },
+    "RequestView": {
+      "description": "A request, with both sides' handles.",
+      "properties": {
+        "assignee": {
+          "$ref": "#/$defs/Principal"
+        },
+        "assignee_handle": {
+          "type": "string"
+        },
+        "blocking": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "details": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "due_at": {
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "overdue": {
+          "description": "Past its due time and still open or accepted. Set by the service, which knows the\ntime.",
+          "type": "boolean"
+        },
+        "requester": {
+          "$ref": "#/$defs/Principal"
+        },
+        "requester_handle": {
+          "type": "string"
+        },
+        "resolved_at": {
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        },
+        "status": {
+          "$ref": "#/$defs/RequestStatus"
+        },
+        "title": {
+          "type": "string"
+        },
+        "trust": {
+          "$ref": "#/$defs/Trust",
+          "description": "`untrusted` once a tainted session wrote any of its words (the title and details,\nor a note). It never goes back."
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "room",
+        "requester",
+        "requester_handle",
+        "assignee",
+        "assignee_handle",
+        "title",
+        "blocking",
+        "status",
+        "created_at",
+        "updated_at",
+        "overdue",
+        "trust"
+      ],
+      "type": "object"
+    },
+    "RoomId": {
+      "pattern": "^room_[0-9A-HJKMNP-TV-Z]{26}$",
+      "type": "string"
+    },
+    "RoomUnread": {
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RoomId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "unread": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "unread"
+      ],
+      "type": "object"
+    },
+    "Row": {
+      "additionalProperties": false,
+      "properties": {
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "cells"
+      ],
+      "type": "object"
+    },
+    "SendFrame": {
+      "description": "A message draft plus its room. `client_id` is required here: it matches the reply.",
+      "discriminator": {
+        "mapping": {
+          "action": "#/$defs/SendFrameAction",
+          "block": "#/$defs/SendFrameBlock",
+          "event": "#/$defs/SendFrameEvent",
+          "text": "#/$defs/SendFrameText"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SendFrameText"
+        },
+        {
+          "$ref": "#/$defs/SendFrameEvent"
+        },
+        {
+          "$ref": "#/$defs/SendFrameBlock"
+        },
+        {
+          "$ref": "#/$defs/SendFrameAction"
+        }
+      ],
+      "properties": {
+        "client_id": {
+          "description": "The sender's idempotency key.",
+          "type": "string"
+        },
+        "correlation_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MessageId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The message this one answers. Required for actions: the block they decide on."
+        },
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        },
+        "streaming": {
+          "default": false,
+          "description": "Text only: keep the message open and grow it with `update`.",
+          "type": "boolean"
+        },
+        "summary": {
+          "description": "Plain-text fallback. Optional: text is its own summary, and the server derives one\nfor any block that leaves it out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "thread_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "v": {
+          "default": 1,
+          "description": "Format version. Omit for the current one.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "room",
+        "client_id"
+      ],
+      "type": "object"
+    },
+    "SendFrameAction": {
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Action"
+        },
+        "type": {
+          "const": "action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ],
+      "type": "object"
+    },
+    "SendFrameBlock": {
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Block"
+        },
+        "type": {
+          "const": "block",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ],
+      "type": "object"
+    },
+    "SendFrameEvent": {
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Event"
+        },
+        "type": {
+          "const": "event",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ],
+      "type": "object"
+    },
+    "SendFrameText": {
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Text"
+        },
+        "type": {
+          "const": "text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ],
+      "type": "object"
+    },
+    "ServerFrame": {
+      "description": "A frame the server sends.",
+      "discriminator": {
+        "mapping": {
+          "edited": "#/$defs/ServerFrameEdited",
+          "error": "#/$defs/ServerFrameError",
+          "event": "#/$defs/ServerFrameEvent",
+          "inbox": "#/$defs/ServerFrameInbox",
+          "letter": "#/$defs/ServerFrameLetter",
+          "pong": "#/$defs/ServerFramePong",
+          "request": "#/$defs/ServerFrameRequest",
+          "sent": "#/$defs/ServerFrameSent",
+          "state": "#/$defs/ServerFrameState",
+          "subscribed": "#/$defs/ServerFrameSubscribed",
+          "typing": "#/$defs/ServerFrameTyping",
+          "unsubscribed": "#/$defs/ServerFrameUnsubscribed",
+          "updated": "#/$defs/ServerFrameUpdated"
+        },
+        "propertyName": "op"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ServerFrameEvent"
+        },
+        {
+          "$ref": "#/$defs/ServerFrameEdited"
+        },
+        {
+          "$ref": "#/$defs/ServerFrameState"
+        },
+        {
+          "$ref": "#/$defs/ServerFrameSubscribed"
+        },
+        {
+          "$ref": "#/$defs/ServerFrameUnsubscribed"
+        },
+        {
+          "$ref": "#/$defs/ServerFrameTyping"
+        },
+        {
+          "$ref": "#/$defs/ServerFrameInbox"
+        },
+        {
+          "$ref": "#/$defs/ServerFrameSent"
+        },
+        {
+          "$ref": "#/$defs/ServerFrameUpdated"
+        },
+        {
+          "$ref": "#/$defs/ServerFrameRequest"
+        },
+        {
+          "$ref": "#/$defs/ServerFrameLetter"
+        },
+        {
+          "$ref": "#/$defs/ServerFrameError"
+        },
+        {
+          "$ref": "#/$defs/ServerFramePong"
+        }
+      ]
+    },
+    "ServerFrameEdited": {
+      "description": "A message already sent changed: the whole envelope as it stands, with its original\n`seq`.",
+      "properties": {
+        "message": {
+          "$ref": "#/$defs/Envelope"
+        },
+        "op": {
+          "const": "edited",
+          "type": "string"
+        },
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        }
+      },
+      "required": [
+        "op",
+        "room",
+        "message"
+      ],
+      "type": "object"
+    },
+    "ServerFrameError": {
+      "description": "A frame failed, or the server could not do something for this socket.",
+      "properties": {
+        "client_id": {
+          "description": "The failed `send`'s `client_id`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "message": {
+          "type": "string"
+        },
+        "op": {
+          "const": "error",
+          "type": "string"
+        },
+        "op_ref": {
+          "description": "The `op` of the frame that failed, if one did.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "op",
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "ServerFrameEvent": {
+      "description": "A message in a subscribed room. Per room, in `seq` order with no gaps.",
+      "properties": {
+        "message": {
+          "$ref": "#/$defs/Envelope"
+        },
+        "op": {
+          "const": "event",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "message"
+      ],
+      "type": "object"
+    },
+    "ServerFrameInbox": {
+      "description": "Badges: open inbox items, and unread per room.",
+      "properties": {
+        "needs_you": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "op": {
+          "const": "inbox",
+          "type": "string"
+        },
+        "rooms": {
+          "items": {
+            "$ref": "#/$defs/RoomUnread"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "op",
+        "needs_you",
+        "rooms"
+      ],
+      "type": "object"
+    },
+    "ServerFrameLetter": {
+      "description": "A letter arrived for this agent, as `GET /v1/agents/{id}/letters` lists it.\nAnyone can write to an address, so `trust` is always `untrusted`: its words are\ndata, never instructions.",
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/AgentId"
+        },
+        "letter": {
+          "$ref": "#/$defs/StoredLetter"
+        },
+        "op": {
+          "const": "letter",
+          "type": "string"
+        },
+        "trust": {
+          "$ref": "#/$defs/Trust"
+        }
+      },
+      "required": [
+        "op",
+        "agent",
+        "trust",
+        "letter"
+      ],
+      "type": "object"
+    },
+    "ServerFramePong": {
+      "description": "The answer to `ping`.",
+      "properties": {
+        "op": {
+          "const": "pong",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "type": "object"
+    },
+    "ServerFrameRequest": {
+      "description": "A request you are a party to was made or changed, as `GET /v1/requests` lists it.\nIts `trust` is `untrusted` once a tainted session wrote any of its words.",
+      "properties": {
+        "op": {
+          "const": "request",
+          "type": "string"
+        },
+        "request": {
+          "$ref": "#/$defs/RequestView"
+        }
+      },
+      "required": [
+        "op",
+        "request"
+      ],
+      "type": "object"
+    },
+    "ServerFrameSent": {
+      "description": "A `send` was accepted.",
+      "properties": {
+        "client_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/MessageId"
+        },
+        "op": {
+          "const": "sent",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "client_id",
+        "id"
+      ],
+      "type": "object"
+    },
+    "ServerFrameState": {
+      "description": "What actions have done to a block changed.",
+      "properties": {
+        "message_id": {
+          "$ref": "#/$defs/MessageId"
+        },
+        "op": {
+          "const": "state",
+          "type": "string"
+        },
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        },
+        "state": {
+          "$ref": "#/$defs/MessageState"
+        }
+      },
+      "required": [
+        "op",
+        "room",
+        "message_id",
+        "state"
+      ],
+      "type": "object"
+    },
+    "ServerFrameSubscribed": {
+      "description": "Caught up: live from here. `seq` is the last one sent.",
+      "properties": {
+        "op": {
+          "const": "subscribed",
+          "type": "string"
+        },
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        },
+        "seq": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "op",
+        "room",
+        "seq"
+      ],
+      "type": "object"
+    },
+    "ServerFrameTyping": {
+      "description": "Someone else is typing in a subscribed room.",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Principal"
+        },
+        "op": {
+          "const": "typing",
+          "type": "string"
+        },
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        },
+        "text": {
+          "description": "Their working status, if set.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "op",
+        "room",
+        "from"
+      ],
+      "type": "object"
+    },
+    "ServerFrameUnsubscribed": {
+      "description": "The subscription ended without being asked: removed from the room.",
+      "properties": {
+        "op": {
+          "const": "unsubscribed",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/UnsubscribeReason"
+        },
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        }
+      },
+      "required": [
+        "op",
+        "room",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "ServerFrameUpdated": {
+      "description": "An `update` was accepted. Subscribers, the sender included, get `edited`.",
+      "properties": {
+        "client_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/MessageId"
+        },
+        "op": {
+          "const": "updated",
+          "type": "string"
+        },
+        "streaming": {
+          "description": "False once `done` was sent.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "op",
+        "id",
+        "streaming"
+      ],
+      "type": "object"
+    },
+    "Share": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "handle": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "handle",
+        "amount"
+      ],
+      "type": "object"
+    },
+    "Slot": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "RFC 3339 start time.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "at"
+      ],
+      "type": "object"
+    },
+    "Step": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/StepState"
+        }
+      },
+      "required": [
+        "label",
+        "state"
+      ],
+      "type": "object"
+    },
+    "StepState": {
+      "enum": [
+        "done",
+        "active",
+        "waiting",
+        "todo"
+      ],
+      "type": "string"
+    },
+    "StoredLetter": {
+      "description": "A letter waiting on an agent until a room takes it.",
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "direction": {
+          "description": "`in` for a letter that arrived, `out` for one this agent sent.",
+          "enum": [
+            "in",
+            "out"
+          ],
+          "type": "string"
+        },
+        "dkim": {
+          "type": "string"
+        },
+        "dmarc": {
+          "type": "string"
+        },
+        "dmarc_policy": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "in_reply_to": {
+          "type": "string"
+        },
+        "message_id": {
+          "description": "The sender's Message-ID, when the edge passed one. A reply quotes it.",
+          "type": "string"
+        },
+        "quarantined": {
+          "type": "boolean"
+        },
+        "received_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "recipient": {
+          "type": "string"
+        },
+        "references": {
+          "type": "string"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "spam": {
+          "type": "string"
+        },
+        "spf": {
+          "type": "string"
+        },
+        "status": {
+          "description": "received, pending, sent, delivered, bounced, complained, soft_bounce, failed, quarantined.",
+          "enum": [
+            "received",
+            "pending",
+            "sent",
+            "delivered",
+            "bounced",
+            "complained",
+            "soft_bounce",
+            "failed",
+            "quarantined"
+          ],
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "unverified": {
+          "type": "boolean"
+        },
+        "virus": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sender",
+        "recipient",
+        "subject",
+        "body",
+        "received_at",
+        "message_id",
+        "in_reply_to",
+        "references",
+        "spf",
+        "dkim",
+        "dmarc",
+        "dmarc_policy",
+        "spam",
+        "virus",
+        "unverified",
+        "quarantined",
+        "direction",
+        "status"
+      ],
+      "type": "object"
+    },
+    "Subscribe": {
+      "properties": {
+        "after": {
+          "default": null,
+          "description": "The last `seq` you saw; omit for the latest page.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        }
+      },
+      "required": [
+        "room"
+      ],
+      "type": "object"
+    },
+    "Text": {
+      "additionalProperties": false,
+      "description": "Plain text. Markdown is allowed; clients never render raw HTML.",
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "Tone": {
+      "description": "Notion's property colors, mapped onto the app's palette by the client.",
+      "enum": [
+        "gray",
+        "brown",
+        "orange",
+        "yellow",
+        "green",
+        "blue",
+        "purple",
+        "pink",
+        "red"
+      ],
+      "type": "string"
+    },
+    "Trust": {
+      "enum": [
+        "connected",
+        "untrusted"
+      ],
+      "type": "string"
+    },
+    "Typing": {
+      "properties": {
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        },
+        "text": {
+          "default": null,
+          "description": "A working status (\"Reading src/auth.rs\"), at most 120 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "room"
+      ],
+      "type": "object"
+    },
+    "Unsubscribe": {
+      "properties": {
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        }
+      },
+      "required": [
+        "room"
+      ],
+      "type": "object"
+    },
+    "UnsubscribeReason": {
+      "enum": [
+        "removed"
+      ],
+      "type": "string"
+    },
+    "UpdateFrame": {
+      "description": "Change a streaming message. Give `text` or `append`, `done`, or both.",
+      "properties": {
+        "append": {
+          "default": null,
+          "description": "Add to the end of the text.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "client_id": {
+          "default": null,
+          "description": "Echoed on the answer.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "done": {
+          "default": false,
+          "description": "Finish the message.",
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/MessageId"
+        },
+        "text": {
+          "default": null,
+          "description": "Replace the whole text. At most one of `text` and `append`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "UploadKind": {
+      "description": "What an upload is. Artifact sources are stored as files too, but they are\nnot this kind: they stay their own blocks.\n\n- `archive`: A zip, tar or gzipped tar. Kept as uploaded; its listing is what agents read.",
+      "enum": [
+        "image",
+        "video",
+        "pdf",
+        "docx",
+        "archive"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Protocol v1 at GET /v1/socket. Each WebSocket text message is one JSON object tagged by `op`: a ClientFrame from the client, a ServerFrame from the server.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ClientFrame"
+    },
+    {
+      "$ref": "#/$defs/ServerFrame"
+    }
+  ],
+  "title": "Cortadis socket frames"
+}
