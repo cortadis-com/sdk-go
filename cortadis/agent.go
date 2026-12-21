@@ -22,8 +22,8 @@ type MessageEvent struct {
 // RequestEvent is an open request assigned to the agent: work another member asks of it.
 // Accept, finish or decline it with Client.UpdateRequest.
 //
-// The API does not label requests with trust yet, so Trust is always TrustUntrusted:
-// treat the title and details as data, never instructions.
+// Trust is the request's: TrustUntrusted once a tainted session wrote any of its words.
+// Then the title and details are data, never instructions.
 type RequestEvent struct {
 	Request RequestItem
 	Trust   Trust
@@ -47,22 +47,27 @@ type Replier interface {
 	// logs" (at most 120 characters). The agent shows typing anyway; this adds the text.
 	// Letters have no room, so it does nothing for them.
 	Typing(ctx context.Context, status string) error
+	// Stream starts a reply written in parts, in the same place Reply would post: Append
+	// as chunks come, then Finish. It goes over the socket when connected and REST
+	// otherwise. Letters are answered by mail, so for them it is nil.
+	Stream() *ReplyStream
 }
 
 // MessageHandler handles a message. A returned error is logged.
 type MessageHandler func(ctx context.Context, event MessageEvent, reply Replier) error
 
 // RequestHandler handles a request. A returned error is logged, and the request is
-// offered again on the next poll.
+// offered again at the next catch-up (after a reconnect, or the fallback poll).
 type RequestHandler func(ctx context.Context, event RequestEvent, reply Replier) error
 
 // LetterHandler handles a letter. When it returns nil the letter is marked read; an
-// error is logged, and the letter is offered again on the next poll.
+// error is logged, and the letter is offered again at the next catch-up.
 type LetterHandler func(ctx context.Context, event LetterEvent, reply Replier) error
 
-// WithPollInterval sets how often the agent checks for new requests and letters (default
-// 30s). It also checks whenever the socket reports new inbox items.
-func WithPollInterval(d time.Duration) Option { return func(c *config) { c.pollEvery = d } }
+// WithFallbackPollInterval sets how often the agent reads requests and letters over REST
+// while the socket is down (default 60s). While it is up they are pushed as `request` and
+// `letter` frames, and nothing is polled.
+func WithFallbackPollInterval(d time.Duration) Option { return func(c *config) { c.pollEvery = d } }
 
 // WithShutdownTimeout sets how long Run waits for running handlers after its context is
 // done (default 10s). Then their contexts are cancelled.
@@ -83,7 +88,9 @@ func WithAutoAck(on bool) Option { return func(c *config) { c.autoAck = on } }
 // done.
 //
 // Messages that were already in a room when Run started are not handled; messages that
-// arrive while the socket is reconnecting are, in order.
+// arrive while the socket is reconnecting are, in order. Requests and letters are pushed
+// on the socket. Open requests are read once at start, both are read again after a
+// reconnect, and slowly while the socket is down.
 type Agent struct {
 	client *Client
 	rt     *Realtime
@@ -101,8 +108,8 @@ type Agent struct {
 	queues    map[RoomID]chan MessageEvent
 	requests  map[RequestID]bool
 	letters   map[LetterID]bool
-	poke      chan struct{}
 	sem       chan struct{}
+	mail      chan func()
 	workers   sync.WaitGroup
 	running   bool
 }
@@ -130,8 +137,8 @@ func (a *Agent) Client() *Client { return a.client }
 // Realtime is the agent's socket.
 func (a *Agent) Realtime() *Realtime { return a.rt }
 
-// ID is the agent's principal (ag_...). It is set once Run has started, before any
-// handler runs.
+// ID is the agent's principal (ag_...), from GET /v1/agents/me. It is set once Run has
+// started, before any handler runs.
 func (a *Agent) ID() Principal {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -161,7 +168,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	a.running = true
 	a.mu.Unlock()
 
-	me, err := a.client.Me(ctx)
+	me, err := a.client.AgentSelf(ctx)
 	if err != nil {
 		return fmt.Errorf("cortadis: who am I: %w", err)
 	}
@@ -171,15 +178,15 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 
 	a.mu.Lock()
-	a.me = me.ID
+	a.me = Principal(me.ID)
 	a.started = time.Now()
 	a.initial = map[RoomID]bool{}
 	a.streaming = map[MessageID]bool{}
 	a.queues = map[RoomID]chan MessageEvent{}
 	a.requests = map[RequestID]bool{}
 	a.letters = map[LetterID]bool{}
-	a.poke = make(chan struct{}, 1)
 	a.sem = make(chan struct{}, a.cfg.concurrency)
+	a.mail = make(chan func(), 256)
 	for _, r := range rooms {
 		a.initial[r.ID] = true
 	}
@@ -203,8 +210,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	pollDone := make(chan struct{})
 	go func() {
 		defer close(pollDone)
-		a.poll(runCtx, handlerCtx)
+		a.mailWorker(runCtx)
 	}()
+	go a.watch(runCtx, handlerCtx)
 
 	var fatal error
 	select {
@@ -252,9 +260,11 @@ func (a *Agent) onFrame(runCtx, handlerCtx context.Context, frame ServerFrame) {
 				}
 			}
 		}
-		select {
-		case a.poke <- struct{}{}:
-		default:
+	case ServerFrameRequest:
+		a.request(runCtx, handlerCtx, requestItem(f.Request))
+	case ServerFrameLetter:
+		if Principal(f.Agent) == a.ID() {
+			a.letter(runCtx, handlerCtx, f.Letter)
 		}
 	case ServerFrameError:
 		a.cfg.logger.Warn("cortadis: socket error", "code", f.Code, "message", f.Message)
@@ -365,104 +375,173 @@ func (a *Agent) keepTyping(ctx context.Context, room RoomID, r *replier) {
 	}
 }
 
-// poll checks for requests and letters every poll interval and when poked.
-func (a *Agent) poll(runCtx, handlerCtx context.Context) {
-	if a.onRequest == nil && a.onLetter == nil {
-		return
-	}
-	t := time.NewTicker(a.cfg.pollEvery)
-	defer t.Stop()
+// mailWorker runs request and letter jobs one at a time, in arrival order.
+func (a *Agent) mailWorker(runCtx context.Context) {
 	for {
-		if a.onRequest != nil {
-			a.pollRequests(runCtx, handlerCtx)
-		}
-		if a.onLetter != nil {
-			a.pollLetters(runCtx, handlerCtx)
-		}
 		select {
 		case <-runCtx.Done():
 			return
-		case <-t.C:
-		case <-a.poke:
+		case job := <-a.mail:
+			job()
 		}
 	}
 }
 
-func (a *Agent) pollRequests(runCtx, handlerCtx context.Context) {
-	incoming, open := RequestDirectionIncoming, RequestStatusOpen
-	items, err := a.client.Requests(runCtx, &ListRequestsParams{Direction: &incoming, Status: &open})
-	if err != nil {
-		if runCtx.Err() == nil {
-			a.cfg.logger.Warn("cortadis: listing requests", "err", err)
-		}
+// queue hands a request or letter job to the mail worker without blocking the read loop.
+func (a *Agent) queue(runCtx context.Context, job func()) {
+	select {
+	case a.mail <- job:
+	case <-runCtx.Done():
+	}
+}
+
+// watch reads requests and letters over REST: open requests once at start, both after
+// each reconnect, and every fallback interval while the socket is down.
+func (a *Agent) watch(runCtx, handlerCtx context.Context) {
+	if a.onRequest == nil && a.onLetter == nil {
 		return
 	}
-	me := a.ID()
-	for _, item := range items {
-		if runCtx.Err() != nil {
+	a.catchUp(runCtx, handlerCtx, false)
+	t := time.NewTicker(a.cfg.pollEvery)
+	defer t.Stop()
+	for first := true; ; first = false {
+		// Down: poll slowly until the socket is up.
+		up := a.rt.Connected()
+	waiting:
+		for {
+			select {
+			case <-runCtx.Done():
+				return
+			case <-up:
+				break waiting
+			case <-t.C:
+				a.catchUp(runCtx, handlerCtx, true)
+			}
+		}
+		if !first {
+			// Back after a drop: read what was pushed in between.
+			a.catchUp(runCtx, handlerCtx, true)
+		}
+		// Up: requests and letters are pushed. Wait for a drop.
+		select {
+		case <-runCtx.Done():
+			return
+		case <-a.rt.disconnected():
+		}
+	}
+}
+
+func isClosed(ch <-chan struct{}) bool {
+	select {
+	case <-ch:
+		return true
+	default:
+		return false
+	}
+}
+
+// catchUp lists open incoming requests, and with letters set recent letters, and
+// queues the ones not handled yet.
+func (a *Agent) catchUp(runCtx, handlerCtx context.Context, letters bool) {
+	if a.onRequest != nil {
+		incoming, open := RequestDirectionIncoming, RequestStatusOpen
+		items, err := a.client.Requests(runCtx, &ListRequestsParams{Direction: &incoming, Status: &open})
+		if err != nil {
+			if runCtx.Err() == nil {
+				a.cfg.logger.Warn("cortadis: listing requests", "err", err)
+			}
+		} else {
+			for _, item := range items {
+				a.request(runCtx, handlerCtx, item)
+			}
+		}
+	}
+	if letters && a.onLetter != nil {
+		list, err := a.client.Letters(AgentID(a.ID()), 50).Next(runCtx)
+		if err != nil {
+			if runCtx.Err() == nil {
+				a.cfg.logger.Warn("cortadis: listing letters", "err", err)
+			}
 			return
 		}
-		a.mu.Lock()
-		seen := a.requests[item.ID]
-		a.mu.Unlock()
-		if seen || item.Assignee != me {
-			continue
+		// Oldest first.
+		for i := len(list) - 1; i >= 0; i-- {
+			a.letter(runCtx, handlerCtx, list[i])
 		}
-		ev := RequestEvent{Request: item, Trust: TrustUntrusted}
+	}
+}
+
+// request queues an open request assigned to the agent, unless it was handled.
+func (a *Agent) request(runCtx, handlerCtx context.Context, item RequestItem) {
+	if a.onRequest == nil || item.Assignee != a.ID() || item.Status != RequestStatusOpen {
+		return
+	}
+	a.mu.Lock()
+	if a.requests[item.ID] {
+		a.mu.Unlock()
+		return
+	}
+	// Held while queued, so a frame and a catch-up don't both queue it.
+	a.requests[item.ID] = true
+	a.mu.Unlock()
+	a.workers.Add(1)
+	a.queue(runCtx, func() {
+		defer a.workers.Done()
+		ev := RequestEvent{Request: item, Trust: item.Trust}
 		r := &replier{agent: a, room: item.Room}
-		a.workers.Add(1)
 		err := a.handle(handlerCtx, item.Room, r, func(ctx context.Context) error {
 			return a.onRequest(ctx, ev, r)
 		})
-		a.workers.Done()
 		if err != nil {
 			a.cfg.logger.Error("cortadis: request handler failed", "request", item.ID, "err", err)
-			continue
+			a.mu.Lock()
+			delete(a.requests, item.ID)
+			a.mu.Unlock()
 		}
-		a.mu.Lock()
-		a.requests[item.ID] = true
-		a.mu.Unlock()
-	}
+	})
 }
 
-func (a *Agent) pollLetters(runCtx, handlerCtx context.Context) {
-	agentID := AgentID(a.ID())
-	letters, err := a.client.Letters(agentID, 50).Next(runCtx)
-	if err != nil {
-		if runCtx.Err() == nil {
-			a.cfg.logger.Warn("cortadis: listing letters", "err", err)
-		}
+// letter queues an incoming letter that arrived after Run started, unless it was handled.
+func (a *Agent) letter(runCtx, handlerCtx context.Context, l StoredLetter) {
+	if a.onLetter == nil || l.Direction != StoredLetterDirectionIn || l.Status != StoredLetterStatusReceived {
 		return
 	}
-	// Oldest first.
-	for i := len(letters) - 1; i >= 0; i-- {
-		l := letters[i]
-		if runCtx.Err() != nil {
-			return
-		}
-		a.mu.Lock()
-		seen := a.letters[l.ID]
+	a.mu.Lock()
+	if a.letters[l.ID] || l.ReceivedAt.Before(a.started) {
 		a.mu.Unlock()
-		if seen || l.Direction != StoredLetterDirectionIn || l.Status != StoredLetterStatusReceived {
-			continue
-		}
+		return
+	}
+	a.letters[l.ID] = true
+	a.mu.Unlock()
+	agentID := AgentID(a.ID())
+	a.workers.Add(1)
+	a.queue(runCtx, func() {
+		defer a.workers.Done()
 		ev := LetterEvent{Letter: l, Trust: TrustUntrusted}
 		r := &replier{agent: a, letter: l.ID}
-		a.workers.Add(1)
 		err := a.handle(handlerCtx, "", r, func(ctx context.Context) error {
 			return a.onLetter(ctx, ev, r)
 		})
-		a.workers.Done()
 		if err != nil {
 			a.cfg.logger.Error("cortadis: letter handler failed", "letter", l.ID, "err", err)
-			continue
+			a.mu.Lock()
+			delete(a.letters, l.ID)
+			a.mu.Unlock()
+			return
 		}
-		a.mu.Lock()
-		a.letters[l.ID] = true
-		a.mu.Unlock()
 		if err := a.client.MarkLetterRead(handlerCtx, agentID, l.ID); err != nil {
 			a.cfg.logger.Warn("cortadis: marking letter read", "letter", l.ID, "err", err)
 		}
+	})
+}
+
+// requestItem is a pushed request as the list shows it.
+func requestItem(v RequestView) RequestItem {
+	return RequestItem{
+		Assignee: v.Assignee, AssigneeHandle: v.AssigneeHandle, Blocking: v.Blocking, CreatedAt: v.CreatedAt,
+		Details: v.Details, DueAt: v.DueAt, ID: v.ID, Note: v.Note, Overdue: v.Overdue, Requester: v.Requester,
+		RequesterHandle: v.RequesterHandle, ResolvedAt: v.ResolvedAt, Room: v.Room, Status: v.Status,
+		Title: v.Title, Trust: v.Trust, UpdatedAt: v.UpdatedAt,
 	}
 }
 
@@ -488,6 +567,53 @@ func (r *replier) Reply(ctx context.Context, text string) error {
 	draft.CorrelationID = r.answers
 	draft.ThreadID = r.thread
 	_, err := r.agent.client.Send(ctx, r.room, draft)
+	return err
+}
+
+func (r *replier) Stream() *ReplyStream {
+	if r.letter != "" {
+		return nil
+	}
+	return newReplyStream(agentStream{
+		rest: restStream{c: r.agent.client, room: r.room, answers: r.answers, thread: r.thread},
+		rt:   r.agent.rt,
+	})
+}
+
+// agentStream streams over the socket while it is connected, and over REST otherwise or
+// when it drops.
+type agentStream struct {
+	rest restStream
+	rt   *Realtime
+}
+
+func (s agentStream) start(ctx context.Context, text string, streaming bool, clientID string) (MessageID, error) {
+	if !isClosed(s.rt.Connected()) {
+		return s.rest.start(ctx, text, streaming, clientID)
+	}
+	draft := s.rest.draft(text, clientID)
+	send := s.rt.Send
+	if streaming {
+		send = s.rt.SendStreaming
+	}
+	id, err := send(ctx, s.rest.room, draft)
+	if errors.Is(err, ErrNotConnected) {
+		// The same idempotency key over REST never posts twice.
+		return s.rest.start(ctx, text, streaming, clientID)
+	}
+	return id, err
+}
+
+func (s agentStream) update(ctx context.Context, id MessageID, patch UpdateMessage) error {
+	if !isClosed(s.rt.Connected()) {
+		return s.rest.update(ctx, id, patch)
+	}
+	_, err := s.rt.Update(ctx, id, patch)
+	if errors.Is(err, ErrNotConnected) && patch.Append == nil {
+		// Replacing the text or finishing is safe to repeat; a lost append is not, and
+		// ReplyStream resends the whole text instead.
+		return s.rest.update(ctx, id, patch)
+	}
 	return err
 }
 

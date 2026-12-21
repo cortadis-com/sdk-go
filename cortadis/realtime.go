@@ -57,8 +57,10 @@ type Realtime struct {
 	conn    *websocket.Conn
 	rooms   map[RoomID]*roomCursor
 	pending map[string]chan sendResult
+	updates map[string]chan updateResult
 	pong    chan struct{}
 	up      chan struct{} // closed while connected; replaced on disconnect
+	down    chan struct{} // closed while disconnected; replaced on connect
 }
 
 type roomCursor struct {
@@ -69,6 +71,11 @@ type roomCursor struct {
 type sendResult struct {
 	id  MessageID
 	err error
+}
+
+type updateResult struct {
+	updated MessageUpdated
+	err     error
 }
 
 // Realtime returns a socket client that authenticates like c. Call Run to connect.
@@ -87,8 +94,10 @@ func (c *Client) Realtime() *Realtime {
 		backoffMax:  reconnectMax,
 		rooms:       map[RoomID]*roomCursor{},
 		pending:     map[string]chan sendResult{},
+		updates:     map[string]chan updateResult{},
 		pong:        make(chan struct{}, 1),
 		up:          make(chan struct{}),
+		down:        closedChan(),
 	}
 }
 
@@ -164,6 +173,8 @@ func (r *Realtime) serve(ctx context.Context, conn *websocket.Conn, handle Frame
 	r.mu.Lock()
 	r.conn = conn
 	up := r.up
+	down := make(chan struct{})
+	r.down = down
 	var resubscribe []ClientFrame
 	for room, cur := range r.rooms {
 		resubscribe = append(resubscribe, subscribeFrame(room, cur))
@@ -179,9 +190,15 @@ func (r *Realtime) serve(ctx context.Context, conn *websocket.Conn, handle Frame
 		r.mu.Lock()
 		r.conn = nil
 		r.up = make(chan struct{})
+		close(down)
 		for id, ch := range r.pending {
 			ch <- sendResult{err: ErrNotConnected}
 			delete(r.pending, id)
+		}
+		// Never resent: an append may already have landed.
+		for id, ch := range r.updates {
+			ch <- updateResult{err: ErrNotConnected}
+			delete(r.updates, id)
 		}
 		r.mu.Unlock()
 		conn.CloseNow()
@@ -288,12 +305,22 @@ func (r *Realtime) track(frame ServerFrame) bool {
 				delete(r.pending, *f.ClientID)
 			}
 		}
+	case ServerFrameUpdated:
+		if f.ClientID != nil {
+			if ch, ok := r.updates[*f.ClientID]; ok {
+				ch <- updateResult{updated: MessageUpdated{ID: f.ID, Streaming: f.Streaming}}
+				delete(r.updates, *f.ClientID)
+			}
+		}
 	case ServerFrameError:
 		if f.ClientID != nil {
 			if ch, ok := r.pending[*f.ClientID]; ok {
-				op := "send"
-				ch <- sendResult{err: &APIError{Code: f.Code, Message: f.Message, Op: op}}
+				ch <- sendResult{err: &APIError{Code: f.Code, Message: f.Message, Op: "send"}}
 				delete(r.pending, *f.ClientID)
+			}
+			if ch, ok := r.updates[*f.ClientID]; ok {
+				ch <- updateResult{err: &APIError{Code: f.Code, Message: f.Message, Op: "update"}}
+				delete(r.updates, *f.ClientID)
 			}
 		}
 	}
@@ -341,6 +368,19 @@ func (r *Realtime) Connected() <-chan struct{} {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.up
+}
+
+// disconnected returns a channel that is closed while the socket is down.
+func (r *Realtime) disconnected() <-chan struct{} {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.down
+}
+
+func closedChan() chan struct{} {
+	ch := make(chan struct{})
+	close(ch)
+	return ch
 }
 
 // Subscribe starts delivery for room: the latest page, then live. The subscription is
@@ -406,9 +446,22 @@ func (r *Realtime) Unsubscribe(ctx context.Context, room RoomID) error {
 // Send posts a message on the socket and waits for the server to accept it. The draft's
 // ClientID is its idempotency key; Send sets one when it is empty.
 func (r *Realtime) Send(ctx context.Context, room RoomID, draft MessageDraft) (MessageID, error) {
+	return r.send(ctx, room, draft, false)
+}
+
+// SendStreaming posts a text message that stays open: grow it with Update and finish it
+// with Done. Readers see each change as an `edited` frame.
+func (r *Realtime) SendStreaming(ctx context.Context, room RoomID, draft MessageDraft) (MessageID, error) {
+	return r.send(ctx, room, draft, true)
+}
+
+func (r *Realtime) send(ctx context.Context, room RoomID, draft MessageDraft, streaming bool) (MessageID, error) {
 	frame, err := sendFrame(room, draft)
 	if err != nil {
 		return "", err
+	}
+	if streaming {
+		frame.Streaming = &streaming
 	}
 	ch := make(chan sendResult, 1)
 	r.mu.Lock()
@@ -434,6 +487,45 @@ func (r *Realtime) Send(ctx context.Context, room RoomID, draft MessageDraft) (M
 		delete(r.pending, frame.ClientID)
 		r.mu.Unlock()
 		return "", ctx.Err()
+	}
+}
+
+// Update replaces (Text) or extends (Append) a streaming message the caller sent, and
+// finishes it when Done is set, then waits for the server's `updated`. If the socket is
+// down or drops first it returns ErrNotConnected, and the update is not resent: an
+// append may already have landed.
+func (r *Realtime) Update(ctx context.Context, id MessageID, patch UpdateMessage) (MessageUpdated, error) {
+	key := newKey()
+	frame := ClientFrameUpdate{UpdateFrame: UpdateFrame{
+		ID: id, ClientID: &key, Text: patch.Text, Append: patch.Append, Done: patch.Done,
+	}}
+	ch := make(chan updateResult, 1)
+	r.mu.Lock()
+	conn := r.conn
+	if conn != nil {
+		r.updates[key] = ch
+	}
+	r.mu.Unlock()
+	if conn == nil {
+		return MessageUpdated{}, ErrNotConnected
+	}
+	if err := writeFrame(ctx, conn, frame); err != nil {
+		r.mu.Lock()
+		delete(r.updates, key)
+		r.mu.Unlock()
+		if ctx.Err() != nil {
+			return MessageUpdated{}, err
+		}
+		return MessageUpdated{}, fmt.Errorf("%w: %v", ErrNotConnected, err)
+	}
+	select {
+	case res := <-ch:
+		return res.updated, res.err
+	case <-ctx.Done():
+		r.mu.Lock()
+		delete(r.updates, key)
+		r.mu.Unlock()
+		return MessageUpdated{}, ctx.Err()
 	}
 }
 
