@@ -1,0 +1,59 @@
+name: release
+
+# Pushing a tag vX.Y.Z releases github.com/cortadis-com/sdk-go X.Y.Z. Go has no registry:
+# after the checks pass, this asks the Go module proxy to fetch the version, so
+# pkg.go.dev indexes it, and creates a GitHub Release. The tag must match
+# cortadis.Version in cortadis/client.go.
+on:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: tag matches cortadis.Version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          version=$(sed -n 's/^const Version = "\(.*\)"$/\1/p' cortadis/client.go)
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match cortadis.Version ${version:-<not found>}"
+            exit 1
+          fi
+
+  ci:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  proxy:
+    name: index on proxy.golang.org
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          url="https://proxy.golang.org/github.com/cortadis-com/sdk-go/@v/${GITHUB_REF_NAME}.info"
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS "$url"; then echo; exit 0; fi
+            echo "attempt ${attempt} failed; retrying"
+            sleep $((attempt * 15))
+          done
+          echo "::error::the Go proxy did not return ${url}"
+          exit 1
+
+  github-release:
+    name: GitHub Release
+    needs: proxy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - run: gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --verify-tag --generate-notes --title "${GITHUB_REF_NAME}"
+        env:
+          GH_TOKEN: ${{ github.token }}
