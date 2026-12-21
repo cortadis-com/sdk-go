@@ -100,7 +100,7 @@ func TestEnvelopeRoundTrip(t *testing.T) {
 func TestServerFrames(t *testing.T) {
 	want := []string{"ServerFrameInbox", "ServerFrameSubscribed", "ServerFrameEdited", "ServerFrameState",
 		"ServerFrameTyping", "ServerFrameSent", "ServerFrameUnsubscribed", "ServerFrameError", "ServerFramePong",
-		"ServerFrameUnknown"}
+		"ServerFrameUpdated", "ServerFrameRequest", "ServerFrameLetter", "ServerFrameUnknown"}
 	sc := bufio.NewScanner(bytes.NewReader(fixture(t, "server_frames.jsonl")))
 	i := 0
 	for sc.Scan() {
@@ -123,6 +123,18 @@ func TestServerFrames(t *testing.T) {
 		case ServerFrameError:
 			if f.Code != ErrorCodeForbidden || *f.ClientID != "echo-7f3a" {
 				t.Errorf("error: %#v", f)
+			}
+		case ServerFrameUpdated:
+			if f.Streaming || f.ClientID == nil || *f.ClientID != "echo-7f3b" {
+				t.Errorf("updated: %#v", f)
+			}
+		case ServerFrameRequest:
+			if f.Request.Trust != TrustUntrusted || f.Request.Status != RequestStatusOpen {
+				t.Errorf("request: %#v", f.Request)
+			}
+		case ServerFrameLetter:
+			if f.Trust != TrustUntrusted || f.Letter.Direction != StoredLetterDirectionIn {
+				t.Errorf("letter: %#v", f)
 			}
 		case ServerFrameUnknown:
 			if f.Tag != "presence" {

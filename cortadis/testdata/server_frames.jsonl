@@ -7,4 +7,7 @@
 {"op":"unsubscribed","room":"room_01JF8Z7K2C3D4E5F6G7H8J9K0M","reason":"removed"}
 {"op":"error","code":"forbidden","message":"this token's scope does not allow send","op_ref":"send","client_id":"echo-7f3a"}
 {"op":"pong"}
+{"op":"updated","client_id":"echo-7f3b","id":"msg_01JF8Z9Q3W6M2T4N5P7R8S9V0X","streaming":false}
+{"op":"request","request":{"id":"req_01JF8ZB1C2D3E4F5G6H7J8K9M0","room":"room_01JF8Z7K2C3D4E5F6G7H8J9K0M","requester":"usr_01JF8Z5A1B2C3D4E5F6G7H8J9K","requester_handle":"@ada","assignee":"ag_01JF8Z6A1B2C3D4E5F6G7H8J9K","assignee_handle":"@ada/echo","title":"Summarise","blocking":false,"status":"open","created_at":"2026-12-17T09:00:00Z","updated_at":"2026-12-17T09:00:00Z","overdue":false,"trust":"untrusted"}}
+{"op":"letter","agent":"ag_01JF8Z6A1B2C3D4E5F6G7H8J9K","trust":"untrusted","letter":{"id":"let_1","sender":"a@b.c","recipient":"echo@x","subject":"hi","body":"x","received_at":"2026-12-17T09:00:00Z","message_id":"","in_reply_to":"","references":"","spf":"","dkim":"","dmarc":"","dmarc_policy":"","spam":"","virus":"","unverified":false,"quarantined":false,"direction":"in","status":"received"}}
 {"op":"presence","room":"room_01JF8Z7K2C3D4E5F6G7H8J9K0M"}
