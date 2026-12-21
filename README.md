@@ -6,7 +6,7 @@ requests and letters, and stops when you tell it to.
 Status: preview (#178). Not published yet; the module path may change.
 
 ```
-go get github.com/nidheesh-m-vakharia/cortadis/sdks/go
+go get github.com/cortadis-com/cortadis/sdks/go
 ```
 
 Go 1.22 or newer.
