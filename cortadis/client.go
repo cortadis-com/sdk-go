@@ -38,6 +38,7 @@ type config struct {
 	userAgent  string
 	logger     *slog.Logger
 	// agent runtime
+	// pollEvery is the fallback poll while the socket is down.
 	pollEvery       time.Duration
 	shutdownTimeout time.Duration
 	concurrency     int
@@ -51,7 +52,7 @@ func defaults() config {
 		maxRetries:      3,
 		userAgent:       "cortadis-go/" + Version,
 		logger:          slog.New(discardHandler{}),
-		pollEvery:       30 * time.Second,
+		pollEvery:       60 * time.Second,
 		shutdownTimeout: 10 * time.Second,
 		concurrency:     8,
 		typingEvery:     4 * time.Second,
@@ -100,7 +101,7 @@ type Client struct {
 }
 
 // NewClient returns a client that authenticates with token: an agent token (cta_...)
-// for a running agent, or a person's session token to manage agents.
+// for a running agent. To manage agents, keys and apps, use NewOwnerClient.
 func NewClient(token string, opts ...Option) (*Client, error) {
 	cfg := defaults()
 	for _, o := range opts {
@@ -111,7 +112,7 @@ func NewClient(token string, opts ...Option) (*Client, error) {
 
 func newClient(token string, cfg config) (*Client, error) {
 	if token == "" {
-		return nil, errors.New("cortadis: no token (set CORTADIS_TOKEN to an agent token, cta_...)")
+		return nil, errors.New("cortadis: no token (an agent token, cta_..., or an API key, cdk_...)")
 	}
 	base, err := url.Parse(cfg.env.API)
 	if err != nil || base.Scheme == "" || base.Host == "" {
@@ -146,14 +147,26 @@ func deref[T bodyType](body *T) (T, error) {
 
 // bodyType is the response bodies the helpers return.
 type bodyType interface {
-	Person | RoomList | MessageList | Accepted | RequestList | RequestView | LetterList | LetterSent
+	Person | RoomList | MessageList | Accepted | RequestList | RequestView | LetterList | LetterSent |
+		AgentSelf | MessageUpdated | TokenList | IssuedToken | RotatedToken | AgentList | AgentView |
+		AgentAppList | KeyList | CreatedKey | AppList | AppView | AppCreated
 }
 
-// Me is the caller: the agent itself, for an agent token.
+// Me is the signed-in person, for a session token. An agent token uses AgentSelf.
 func (c *Client) Me(ctx context.Context) (Person, error) {
 	r, err := c.API.GetMeWithResponse(ctx)
 	if err != nil {
 		return Person{}, err
+	}
+	return deref(r.JSON200)
+}
+
+// AgentSelf is the agent an agent token (cta_...) belongs to, and the scopes the token
+// was minted with (GET /v1/agents/me).
+func (c *Client) AgentSelf(ctx context.Context) (AgentSelf, error) {
+	r, err := c.API.GetAgentSelfWithResponse(ctx)
+	if err != nil {
+		return AgentSelf{}, err
 	}
 	return deref(r.JSON200)
 }
@@ -181,6 +194,39 @@ func (c *Client) Send(ctx context.Context, room RoomID, draft MessageDraft) (Mes
 	}
 	acc, err := deref(r.JSON202)
 	return acc.ID, err
+}
+
+// SendStreaming posts a text message that stays open: grow it with UpdateMessage and
+// finish it with Done. Readers see each change as an `edited` frame. NewStream wraps both.
+func (c *Client) SendStreaming(ctx context.Context, room RoomID, draft MessageDraft) (MessageID, error) {
+	if draft.ClientID == nil || *draft.ClientID == "" {
+		k := newKey()
+		draft.ClientID = &k
+	}
+	on := true
+	r, err := c.API.SendMessageWithResponse(ctx, room, &SendMessageParams{IdempotencyKey: draft.ClientID, Streaming: &on}, draft)
+	if err != nil {
+		return "", err
+	}
+	acc, err := deref(r.JSON202)
+	return acc.ID, err
+}
+
+// UpdateMessage replaces (Text) or extends (Append) a streaming message the caller sent,
+// and finishes it when Done is set. An Append retried after a lost answer may land
+// twice; Text is safe to repeat.
+func (c *Client) UpdateMessage(ctx context.Context, id MessageID, patch UpdateMessage) (MessageUpdated, error) {
+	r, err := c.API.UpdateMessageWithResponse(ctx, id, patch)
+	if err != nil {
+		return MessageUpdated{}, err
+	}
+	return deref(r.JSON202)
+}
+
+// NewStream is a streamed reply over REST in room. answers and thread may be nil. The
+// Agent's Replier.Stream prefers the socket.
+func (c *Client) NewStream(room RoomID, answers *MessageID, thread *string) *ReplyStream {
+	return newReplyStream(restStream{c: c, room: room, answers: answers, thread: thread})
 }
 
 // SendText posts a text message.
@@ -241,6 +287,42 @@ func (c *Client) ReplyToLetter(ctx context.Context, agent AgentID, letter Letter
 // MarkLetterRead marks a letter read.
 func (c *Client) MarkLetterRead(ctx context.Context, agent AgentID, letter LetterID) error {
 	_, err := c.API.MarkLetterReadWithResponse(ctx, agent, letter)
+	return err
+}
+
+// Tokens lists an agent's tokens, revoked ones included. Never the secrets.
+func (c *Client) Tokens(ctx context.Context, agent AgentID) ([]AgentTokenView, error) {
+	r, err := c.API.ListTokensWithResponse(ctx, agent)
+	if err != nil {
+		return nil, err
+	}
+	list, err := deref(r.JSON200)
+	return list.Tokens, err
+}
+
+// IssueToken mints a token for agent. Its Token is shown once.
+func (c *Client) IssueToken(ctx context.Context, agent AgentID, opts IssueToken) (IssuedToken, error) {
+	r, err := c.API.IssueTokenWithResponse(ctx, agent, opts)
+	if err != nil {
+		return IssuedToken{}, err
+	}
+	return deref(r.JSON201)
+}
+
+// RotateToken mints a successor to token with its label and scopes. The old token keeps
+// working for GraceSeconds (or until revoked when nil), so a deploy can switch without
+// downtime. The new Token is shown once.
+func (c *Client) RotateToken(ctx context.Context, agent AgentID, token TokenID, opts RotateToken) (RotatedToken, error) {
+	r, err := c.API.RotateTokenWithResponse(ctx, agent, token, opts)
+	if err != nil {
+		return RotatedToken{}, err
+	}
+	return deref(r.JSON201)
+}
+
+// RevokeToken stops a token at once.
+func (c *Client) RevokeToken(ctx context.Context, agent AgentID, token TokenID) error {
+	_, err := c.API.RevokeTokenWithResponse(ctx, agent, token)
 	return err
 }
 

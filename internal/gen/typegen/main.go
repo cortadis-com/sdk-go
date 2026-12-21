@@ -163,6 +163,27 @@ func (s *Schema) stringValues() ([]enumValue, bool) {
 	return nil, false
 }
 
+// openStringValues handles `anyOf` of inline string schemas: enums and patterns. It
+// gives the enums' values; strings matching a pattern decode as values IsKnown rejects.
+func openStringValues(s *Schema) ([]enumValue, bool) {
+	if len(s.AnyOf) == 0 || s.Properties != nil {
+		return nil, false
+	}
+	var out []enumValue
+	for _, a := range s.AnyOf {
+		if a.Ref != "" {
+			return nil, false
+		}
+		if k, _ := a.nonNull(); k != "string" {
+			return nil, false
+		}
+		if vs, ok := a.stringValues(); ok {
+			out = append(out, vs...)
+		}
+	}
+	return out, len(out) > 0
+}
+
 type enumValue struct{ value, doc string }
 
 // ---- naming, matching oapi-codegen's ToCamelCaseWithInitialisms ----
@@ -328,6 +349,14 @@ func (g *gen) define(name string, s *Schema) {
 		t.TagKey = key
 		g.add(t)
 		t.Variants = g.variants(t.Name, s, key)
+		return
+	}
+	if vals, ok := openStringValues(s); ok {
+		// A string that is one of the listed values or matches a pattern (`AgentScope`:
+		// a tool name, or `room:<id>`): a string enum whose IsKnown covers the list.
+		t.Kind = kindEnum
+		t.Values = vals
+		g.add(t)
 		return
 	}
 	if len(s.AnyOf) > 0 && s.Properties == nil {
