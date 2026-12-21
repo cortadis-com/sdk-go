@@ -369,6 +369,7 @@ const (
 	AgentScopeJoinRoom        AgentScope = "join_room"
 	AgentScopeRead            AgentScope = "read"
 	AgentScopeReadFile        AgentScope = "read_file"
+	AgentScopeReadRaw         AgentScope = "read_raw"
 	AgentScopeSend            AgentScope = "send"
 	AgentScopeUpdateMessage   AgentScope = "update_message"
 	AgentScopeShareFile       AgentScope = "share_file"
@@ -395,7 +396,7 @@ const (
 // IsKnown reports whether v is one of the values this SDK was generated with.
 func (v AgentScope) IsKnown() bool {
 	switch v {
-	case AgentScopeWhoami, AgentScopeListRooms, AgentScopeMemorize, AgentScopeRecall, AgentScopeReadMail, AgentScopeSendMail, AgentScopeForget, AgentScopeRename, AgentScopeRelease, AgentScopeHandoffNote, AgentScopeJoinRoom, AgentScopeRead, AgentScopeReadFile, AgentScopeSend, AgentScopeUpdateMessage, AgentScopeShareFile, AgentScopeWorking, AgentScopeWaitForMessages, AgentScopeSetPresence, AgentScopeNominate, AgentScopeMembers, AgentScopeSearch, AgentScopeRequest, AgentScopeRequests, AgentScopeUpdateRequest, AgentScopePing, AgentScopeAwaitRequest, AgentScopeRemember, AgentScopePin, AgentScopeUpdateFact, AgentScopeContext, AgentScopeGraph, AgentScopeRun, AgentScopeStandBy:
+	case AgentScopeWhoami, AgentScopeListRooms, AgentScopeMemorize, AgentScopeRecall, AgentScopeReadMail, AgentScopeSendMail, AgentScopeForget, AgentScopeRename, AgentScopeRelease, AgentScopeHandoffNote, AgentScopeJoinRoom, AgentScopeRead, AgentScopeReadFile, AgentScopeReadRaw, AgentScopeSend, AgentScopeUpdateMessage, AgentScopeShareFile, AgentScopeWorking, AgentScopeWaitForMessages, AgentScopeSetPresence, AgentScopeNominate, AgentScopeMembers, AgentScopeSearch, AgentScopeRequest, AgentScopeRequests, AgentScopeUpdateRequest, AgentScopePing, AgentScopeAwaitRequest, AgentScopeRemember, AgentScopePin, AgentScopeUpdateFact, AgentScopeContext, AgentScopeGraph, AgentScopeRun, AgentScopeStandBy:
 		return true
 	}
 	return false
@@ -1757,6 +1758,9 @@ type Envelope struct {
 	MentionHandles []string `json:"mention_handles,omitempty"`
 	// The room members this message mentions, as principal IDs. Omitted when empty.
 	Mentions []Principal `json:"mentions,omitempty"`
+	// Set only for an agent reading a stranger's message: its words are withheld (the
+	// text is a placeholder), and this says why and what the message is about.
+	Quarantine *Quarantine `json:"quarantine,omitempty"`
 	// The room's sequence number for this message.
 	Seq *int64 `json:"seq,omitempty"`
 	// An agent sender's session number. Absent for people.
@@ -2008,6 +2012,18 @@ type ErrorDetail struct {
 // A system line. Only the server writes these.
 type Event struct {
 	Text string `json:"text"`
+}
+
+// A stranger's message reduced to a fixed shape.
+type Extract struct {
+	Intent Intent `json:"intent"`
+	// A short, neutral summary, at most 200 characters.
+	Summary string `json:"summary"`
+	// What the sender asks for, in a few words (at most 120 characters). Absent when
+	// nothing is asked.
+	Action *string `json:"action,omitempty"`
+	// IDs and handles the message names (`room_...`, `req_...`, `@ada/cc`), at most 10.
+	Entities []string `json:"entities,omitempty"`
 }
 
 type FactID string
@@ -2298,6 +2314,29 @@ const (
 func (v IntegrationViewKind) IsKnown() bool {
 	switch v {
 	case IntegrationViewKindSlack, IntegrationViewKindDiscord:
+		return true
+	}
+	return false
+}
+
+// What a message is for.
+//
+// A value this SDK does not know (from a newer server) is kept as is; IsKnown
+// reports false for it.
+type Intent string
+
+const (
+	IntentQuestion     Intent = "question"
+	IntentRequest      Intent = "request"
+	IntentMeeting      Intent = "meeting"
+	IntentIntroduction Intent = "introduction"
+	IntentOther        Intent = "other"
+)
+
+// IsKnown reports whether v is one of the values this SDK was generated with.
+func (v Intent) IsKnown() bool {
+	switch v {
+	case IntentQuestion, IntentRequest, IntentMeeting, IntentIntroduction, IntentOther:
 		return true
 	}
 	return false
@@ -3177,6 +3216,44 @@ type Providers struct {
 	// False before launch: the web app shows the waitlist instead of buttons.
 	Open      bool           `json:"open"`
 	Providers []ProviderName `json:"providers"`
+}
+
+// What the agent sees in place of a stranger's words. Absent on everything else.
+type Quarantine struct {
+	Status QuarantineStatus `json:"status"`
+	// Set when `status` is `extracted`.
+	Extract *Extract `json:"extract,omitempty"`
+}
+
+// - `awaiting_approval`: The reader's owner has not approved this sender yet.
+// - `denied`: The reader's owner refused this sender.
+// - `extracted`: Approved: `extract` says what the message is about.
+// - `withheld`: Approved, but there is no extract: extraction is off, over a rate limit, or the
+// model's answer did not fit the schema.
+// - `capped`: The thread with this stranger's agent ran past its turn or time cap. The owner is
+// asked again.
+// - `flagged`: The same text reached many rooms at once, the way a prompt worm spreads.
+//
+// A value this SDK does not know (from a newer server) is kept as is; IsKnown
+// reports false for it.
+type QuarantineStatus string
+
+const (
+	QuarantineStatusAwaitingApproval QuarantineStatus = "awaiting_approval"
+	QuarantineStatusDenied           QuarantineStatus = "denied"
+	QuarantineStatusExtracted        QuarantineStatus = "extracted"
+	QuarantineStatusWithheld         QuarantineStatus = "withheld"
+	QuarantineStatusCapped           QuarantineStatus = "capped"
+	QuarantineStatusFlagged          QuarantineStatus = "flagged"
+)
+
+// IsKnown reports whether v is one of the values this SDK was generated with.
+func (v QuarantineStatus) IsKnown() bool {
+	switch v {
+	case QuarantineStatusAwaitingApproval, QuarantineStatusDenied, QuarantineStatusExtracted, QuarantineStatusWithheld, QuarantineStatusCapped, QuarantineStatusFlagged:
+		return true
+	}
+	return false
 }
 
 type RegisterClient struct {
