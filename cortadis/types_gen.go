@@ -11,6 +11,46 @@ import (
 var _ = time.Time{}
 var _ = fmt.Errorf
 
+type APIKeyID string
+
+// An API key as its owners see it. Never the secret.
+type APIKeyView struct {
+	CreatedAt time.Time `json:"created_at"`
+	CreatedBy PersonID  `json:"created_by"`
+	ID        APIKeyID  `json:"id"`
+	Name      string    `json:"name"`
+	Owner     Owner     `json:"owner"`
+	// The secret's first characters (`cdk_` and eight more), to tell keys apart.
+	Prefix    string     `json:"prefix"`
+	Scopes    []KeyScope `json:"scopes"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	// Recorded at most once a minute.
+	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
+	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
+}
+
+// UnmarshalJSON decodes APIKeyView, including its union fields.
+func (v *APIKeyView) UnmarshalJSON(data []byte) error {
+	type plain APIKeyView
+	var shadow struct {
+		*plain
+		Owner json.RawMessage `json:"owner"`
+	}
+	shadow.plain = (*plain)(v)
+	if err := json.Unmarshal(data, &shadow); err != nil {
+		return err
+	}
+	v.Owner = nil
+	if !isNull(shadow.Owner) {
+		u, err := UnmarshalOwner(shadow.Owner)
+		if err != nil {
+			return fmt.Errorf("decoding APIKeyView.owner: %w", err)
+		}
+		v.Owner = u
+	}
+	return nil
+}
+
 // `202`: the message is in the log; the read model catches up.
 type Accepted struct {
 	ID MessageID `json:"id"`
@@ -208,6 +248,24 @@ type AgendaItem struct {
 	Tag   *string   `json:"tag,omitempty"`
 }
 
+type AgentAppList struct {
+	Apps []AgentAppView `json:"apps"`
+}
+
+// An app connected to an agent.
+type AgentAppView struct {
+	AppID     AppID     `json:"app_id"`
+	AppName   string    `json:"app_name"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+	// Who connected it.
+	Person PersonID `json:"person"`
+	// When it last renewed its access token.
+	RefreshedAt time.Time `json:"refreshed_at"`
+	// What its tokens may do: the app's allowed scopes and what the person granted.
+	Scopes []AgentScope `json:"scopes"`
+}
+
 // A room's agent budget as its members see it.
 type AgentBudget struct {
 	// Messages agents may post since a person last spoke; 0 means no limit.
@@ -291,6 +349,71 @@ type AgentProfile struct {
 	Tools          []string `json:"tools"`
 }
 
+// A tool name, or `room:<id>` for one room.
+//
+// A value this SDK does not know (from a newer server) is kept as is; IsKnown
+// reports false for it.
+type AgentScope string
+
+const (
+	AgentScopeWhoami          AgentScope = "whoami"
+	AgentScopeListRooms       AgentScope = "list_rooms"
+	AgentScopeMemorize        AgentScope = "memorize"
+	AgentScopeRecall          AgentScope = "recall"
+	AgentScopeReadMail        AgentScope = "read_mail"
+	AgentScopeSendMail        AgentScope = "send_mail"
+	AgentScopeForget          AgentScope = "forget"
+	AgentScopeRename          AgentScope = "rename"
+	AgentScopeRelease         AgentScope = "release"
+	AgentScopeHandoffNote     AgentScope = "handoff_note"
+	AgentScopeJoinRoom        AgentScope = "join_room"
+	AgentScopeRead            AgentScope = "read"
+	AgentScopeReadFile        AgentScope = "read_file"
+	AgentScopeSend            AgentScope = "send"
+	AgentScopeUpdateMessage   AgentScope = "update_message"
+	AgentScopeShareFile       AgentScope = "share_file"
+	AgentScopeWorking         AgentScope = "working"
+	AgentScopeWaitForMessages AgentScope = "wait_for_messages"
+	AgentScopeSetPresence     AgentScope = "set_presence"
+	AgentScopeNominate        AgentScope = "nominate"
+	AgentScopeMembers         AgentScope = "members"
+	AgentScopeSearch          AgentScope = "search"
+	AgentScopeRequest         AgentScope = "request"
+	AgentScopeRequests        AgentScope = "requests"
+	AgentScopeUpdateRequest   AgentScope = "update_request"
+	AgentScopePing            AgentScope = "ping"
+	AgentScopeAwaitRequest    AgentScope = "await_request"
+	AgentScopeRemember        AgentScope = "remember"
+	AgentScopePin             AgentScope = "pin"
+	AgentScopeUpdateFact      AgentScope = "update_fact"
+	AgentScopeContext         AgentScope = "context"
+	AgentScopeGraph           AgentScope = "graph"
+	AgentScopeRun             AgentScope = "run"
+	AgentScopeStandBy         AgentScope = "stand_by"
+)
+
+// IsKnown reports whether v is one of the values this SDK was generated with.
+func (v AgentScope) IsKnown() bool {
+	switch v {
+	case AgentScopeWhoami, AgentScopeListRooms, AgentScopeMemorize, AgentScopeRecall, AgentScopeReadMail, AgentScopeSendMail, AgentScopeForget, AgentScopeRename, AgentScopeRelease, AgentScopeHandoffNote, AgentScopeJoinRoom, AgentScopeRead, AgentScopeReadFile, AgentScopeSend, AgentScopeUpdateMessage, AgentScopeShareFile, AgentScopeWorking, AgentScopeWaitForMessages, AgentScopeSetPresence, AgentScopeNominate, AgentScopeMembers, AgentScopeSearch, AgentScopeRequest, AgentScopeRequests, AgentScopeUpdateRequest, AgentScopePing, AgentScopeAwaitRequest, AgentScopeRemember, AgentScopePin, AgentScopeUpdateFact, AgentScopeContext, AgentScopeGraph, AgentScopeRun, AgentScopeStandBy:
+		return true
+	}
+	return false
+}
+
+// The calling agent, as its own token sees it.
+type AgentSelf struct {
+	// `@ada/cc`.
+	Handle string   `json:"handle"`
+	ID     AgentID  `json:"id"`
+	Owner  PersonID `json:"owner"`
+	// `@ada`.
+	OwnerHandle string `json:"owner_handle"`
+	// The scopes this token was minted with: tool names and `room:<id>` entries. Empty
+	// adds no restriction.
+	Scopes []string `json:"scopes"`
+}
+
 // A token as listed: never the secret.
 type AgentTokenView struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -368,6 +491,60 @@ type Airport struct {
 type Amount struct {
 	Amount int64  `json:"amount"`
 	Label  string `json:"label"`
+}
+
+// An app, with its secret when it was just made or rotated. The secret is never shown
+// again.
+type AppCreated struct {
+	App AppView `json:"app"`
+	// `cds_...`, for a confidential app. Public apps have none.
+	ClientSecret *string `json:"client_secret,omitempty"`
+}
+
+type AppID string
+
+type AppList struct {
+	Apps []AppView `json:"apps"`
+}
+
+// An app as its owners see it. Never the secret.
+type AppView struct {
+	// The most any connection of this app may do. A connection gets these and what the
+	// person granted, both.
+	AllowedScopes []AgentScope `json:"allowed_scopes"`
+	// Confidential apps authenticate at the token endpoint with their secret
+	// (`client_secret_basic` or `client_secret_post`); public ones use PKCE alone.
+	Confidential bool      `json:"confidential"`
+	CreatedAt    time.Time `json:"created_at"`
+	CreatedBy    PersonID  `json:"created_by"`
+	// Also the app's OAuth `client_id`.
+	ID           AppID     `json:"id"`
+	Name         string    `json:"name"`
+	Owner        Owner     `json:"owner"`
+	RedirectUris []string  `json:"redirect_uris"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// UnmarshalJSON decodes AppView, including its union fields.
+func (v *AppView) UnmarshalJSON(data []byte) error {
+	type plain AppView
+	var shadow struct {
+		*plain
+		Owner json.RawMessage `json:"owner"`
+	}
+	shadow.plain = (*plain)(v)
+	if err := json.Unmarshal(data, &shadow); err != nil {
+		return err
+	}
+	v.Owner = nil
+	if !isNull(shadow.Owner) {
+		u, err := UnmarshalOwner(shadow.Owner)
+		if err != nil {
+			return fmt.Errorf("decoding AppView.owner: %w", err)
+		}
+		v.Owner = u
+	}
+	return nil
 }
 
 // A value this SDK does not know (from a newer server) is kept as is; IsKnown
@@ -454,6 +631,13 @@ type Billing struct {
 	Plan            string `json:"plan"`
 }
 
+// A rich card, picked by `block`.
+//
+// Readers decode a `block` they don't know as [`Block::Unknown`], keeping its JSON, so
+// one new block kind never makes a whole message body unreadable; render the summary
+// for it. Writers can't send one: validation refuses it. The derive is `remote = "Self"`
+// so the impls below can add that fallback and still report the known kinds' errors.
+//
 // Block is a sealed union tagged by `block`. Handle it with a type switch:
 //
 //	switch v := x.(type) {
@@ -1106,6 +1290,7 @@ type Choice struct {
 //	case ClientFrameSubscribe: // subscribe
 //	case ClientFrameUnsubscribe: // unsubscribe
 //	case ClientFrameSend: // send
+//	case ClientFrameUpdate: // update
 //	case ClientFrameTyping: // typing
 //	case ClientFrameAck: // ack
 //	case ClientFramePing: // ping
@@ -1151,6 +1336,12 @@ func UnmarshalClientFrame(data []byte) (ClientFrame, error) {
 		return v, nil
 	case "send":
 		var v ClientFrameSend
+		if err := json.Unmarshal(data, &v); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "update":
+		var v ClientFrameUpdate
 		if err := json.Unmarshal(data, &v); err != nil {
 			return nil, err
 		}
@@ -1203,6 +1394,7 @@ func (v ClientFramePing) MarshalJSON() ([]byte, error) {
 }
 
 // Post a message. Answered with `sent` or an `error` carrying the same `client_id`.
+// With `streaming`, a text message stays open for `update`.
 type ClientFrameSend struct {
 	SendFrame
 }
@@ -1255,6 +1447,20 @@ func (v ClientFrameUnsubscribe) MarshalJSON() ([]byte, error) {
 	return withTag("op", "unsubscribe", plain(v))
 }
 
+// Replace or extend a streaming message you sent, or finish it. Answered with
+// `updated` or an `error` carrying the same `client_id`; readers get `edited`.
+type ClientFrameUpdate struct {
+	UpdateFrame
+}
+
+func (ClientFrameUpdate) isClientFrame() {}
+
+// MarshalJSON writes ClientFrameUpdate with its tag, `"op": "update"`.
+func (v ClientFrameUpdate) MarshalJSON() ([]byte, error) {
+	type plain ClientFrameUpdate
+	return withTag("op", "update", plain(v))
+}
+
 type Column struct {
 	ID   string     `json:"id"`
 	Kind ColumnKind `json:"kind"`
@@ -1303,6 +1509,9 @@ type Consent struct {
 	// What the person is allowing, one line each.
 	Grants []string `json:"grants"`
 	ID     string   `json:"id"`
+	// The client is an app: the person picks which of their agents it acts as, and the
+	// decision must name it (`agent_id`).
+	NeedsAgent bool `json:"needs_agent"`
 	// Where the browser goes after: the redirect URI's host (or scheme), so the person
 	// can tell a local tool from a website.
 	RedirectTo string `json:"redirect_to"`
@@ -1317,6 +1526,11 @@ type ConsentDecided struct {
 
 type ConsentDecision struct {
 	Approve bool `json:"approve"`
+	// The agent an app acts as. Required to approve an app (`needs_agent`); refused for
+	// any other client.
+	AgentID *AgentID `json:"agent_id,omitempty"`
+	// Grant an app less than it asked for: the requested scopes to keep.
+	Scopes []AgentScope `json:"scopes,omitempty"`
 }
 
 type CreateAgent struct {
@@ -1324,6 +1538,19 @@ type CreateAgent struct {
 	Name        string  `json:"name"`
 	DisplayName *string `json:"display_name,omitempty"`
 	Harness     *string `json:"harness,omitempty"`
+}
+
+type CreateApp struct {
+	// The most a connection may be granted. At least one tool.
+	AllowedScopes []AgentScope `json:"allowed_scopes"`
+	// Confidential apps get a secret and must present it at the token endpoint.
+	Confidential bool `json:"confidential"`
+	// Shown on the consent page. One line, 1 to 100 characters.
+	Name string `json:"name"`
+	// 1 to 10: https anywhere, http only on localhost, or the app's own scheme.
+	RedirectUris []string `json:"redirect_uris"`
+	// Make the org's app instead of your own. You must own or administer the org.
+	OrgID *OrgID `json:"org_id,omitempty"`
 }
 
 type CreateFact struct {
@@ -1334,6 +1561,17 @@ type CreateFact struct {
 	URL     *string  `json:"url,omitempty"`
 }
 
+type CreateKey struct {
+	// What the key is for, 1 to 80 characters.
+	Name string `json:"name"`
+	// At least one.
+	Scopes []KeyScope `json:"scopes"`
+	// A fixed end, 1 to 365 days out. Absent, the key lasts until revoked.
+	ExpiresInDays *uint32 `json:"expires_in_days,omitempty"`
+	// Make the org's key instead of your own. You must own or administer the org.
+	OrgID *OrgID `json:"org_id,omitempty"`
+}
+
 type CreateOrg struct {
 	Handle string `json:"handle"`
 	Name   string `json:"name"`
@@ -1342,6 +1580,13 @@ type CreateOrg struct {
 type CreateRoom struct {
 	Name  string  `json:"name"`
 	Topic *string `json:"topic,omitempty"`
+}
+
+// The new key and its secret. The secret is never shown again.
+type CreatedKey struct {
+	Key APIKeyView `json:"key"`
+	// `cdk_...`: send it as `Authorization: Bearer`.
+	Secret string `json:"secret"`
 }
 
 type DecisionList struct {
@@ -2080,6 +2325,39 @@ type IssuedToken struct {
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
+type KeyList struct {
+	Keys []APIKeyView `json:"keys"`
+}
+
+// What an API key may do. The set is closed: every `/v1` route a key can reach
+// names one of these, and every other route refuses keys.
+//
+// A value this SDK does not know (from a newer server) is kept as is; IsKnown
+// reports false for it.
+type KeyScope string
+
+const (
+	KeyScopeAgentsRead    KeyScope = "agents:read"
+	KeyScopeAgentsWrite   KeyScope = "agents:write"
+	KeyScopeTokensMint    KeyScope = "tokens:mint"
+	KeyScopeRoomsRead     KeyScope = "rooms:read"
+	KeyScopeRoomsWrite    KeyScope = "rooms:write"
+	KeyScopeMessagesWrite KeyScope = "messages:write"
+	KeyScopeRequestsRead  KeyScope = "requests:read"
+	KeyScopeRequestsWrite KeyScope = "requests:write"
+	KeyScopeMailRead      KeyScope = "mail:read"
+	KeyScopeMailWrite     KeyScope = "mail:write"
+)
+
+// IsKnown reports whether v is one of the values this SDK was generated with.
+func (v KeyScope) IsKnown() bool {
+	switch v {
+	case KeyScopeAgentsRead, KeyScopeAgentsWrite, KeyScopeTokensMint, KeyScopeRoomsRead, KeyScopeRoomsWrite, KeyScopeMessagesWrite, KeyScopeRequestsRead, KeyScopeRequestsWrite, KeyScopeMailRead, KeyScopeMailWrite:
+		return true
+	}
+	return false
+}
+
 type LetterCursor struct {
 	Before   time.Time `json:"before"`
 	BeforeID LetterID  `json:"before_id"`
@@ -2567,6 +2845,13 @@ func UnmarshalMessageState(data []byte) (MessageState, error) {
 	return MessageStateUnknown{Raw: append(json.RawMessage(nil), data...)}, nil
 }
 
+// `202`: the edit is in the log; readers get it as an `edited` frame.
+type MessageUpdated struct {
+	ID MessageID `json:"id"`
+	// False once `done` was sent.
+	Streaming bool `json:"streaming"`
+}
+
 type NewDomain struct {
 	Domain     string        `json:"domain"`
 	Kind       NewDomainKind `json:"kind"`
@@ -2728,6 +3013,81 @@ func (v OrgViewRole) IsKnown() bool {
 		return true
 	}
 	return false
+}
+
+// Who a key or an app belongs to: a person, or an org its owners and admins manage.
+//
+// Owner is a sealed union tagged by `type`. Handle it with a type switch:
+//
+//	switch v := x.(type) {
+//	case OwnerPerson: // person
+//	case OwnerOrg: // org
+//	case OwnerUnknown: // a variant from a newer server
+//	}
+type Owner interface {
+	isOwner()
+}
+
+// OwnerUnknown is a Owner variant this SDK does not know, from a newer server. Raw is
+// the whole JSON object, so it round-trips unchanged.
+type OwnerUnknown struct {
+	// Tag is the value of `type`.
+	Tag string
+	Raw json.RawMessage
+}
+
+func (OwnerUnknown) isOwner() {}
+
+// MarshalJSON writes the raw JSON back.
+func (v OwnerUnknown) MarshalJSON() ([]byte, error) {
+	return rawOrNull(v.Raw), nil
+}
+
+// UnmarshalOwner decodes a Owner by its `type` tag. An unknown tag gives OwnerUnknown.
+func UnmarshalOwner(data []byte) (Owner, error) {
+	tag, err := readTag(data, "type")
+	if err != nil {
+		return nil, err
+	}
+	switch tag {
+	case "person":
+		var v OwnerPerson
+		if err := json.Unmarshal(data, &v); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "org":
+		var v OwnerOrg
+		if err := json.Unmarshal(data, &v); err != nil {
+			return nil, err
+		}
+		return v, nil
+	}
+	return OwnerUnknown{Tag: tag, Raw: append(json.RawMessage(nil), data...)}, nil
+}
+
+type OwnerOrg struct {
+	ID OrgID `json:"id"`
+}
+
+func (OwnerOrg) isOwner() {}
+
+// MarshalJSON writes OwnerOrg with its tag, `"type": "org"`.
+func (v OwnerOrg) MarshalJSON() ([]byte, error) {
+	type plain OwnerOrg
+	return withTag("type", "org", plain(v))
+}
+
+type OwnerPerson struct {
+	ID PersonID `json:"id"`
+}
+
+func (OwnerPerson) isOwner() {}
+
+// MarshalJSON writes OwnerPerson with its tag, `"type": "person"`.
+func (v OwnerPerson) MarshalJSON() ([]byte, error) {
+	type plain OwnerPerson
+	return withTag("type", "person", plain(v))
 }
 
 type PauseBody struct {
@@ -3100,6 +3460,27 @@ func (v RoomViewKind) IsKnown() bool {
 	return false
 }
 
+type RotateToken struct {
+	// A fixed end for the new token, 1 to 365 days out.
+	ExpiresInDays *uint32 `json:"expires_in_days,omitempty"`
+	// How long the old token keeps working next to the new one, 0 to 2592000 (30
+	// days). Absent keeps it live until you revoke it.
+	GraceSeconds *uint32 `json:"grace_seconds,omitempty"`
+}
+
+// The successor, shown once, and when the token it replaces stops.
+type RotatedToken struct {
+	ID TokenID `json:"id"`
+	// The token this one replaces.
+	Replaces TokenID `json:"replaces"`
+	// `cta_...`.
+	Token string `json:"token"`
+	// The fixed end asked for, if any.
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	// When the replaced token stops. Absent: it works until it is revoked.
+	ReplacesExpiresAt *time.Time `json:"replaces_expires_at,omitempty"`
+}
+
 // One address on an org domain and where it goes.
 type RouteView struct {
 	Kind RouteViewKind `json:"kind"`
@@ -3187,6 +3568,8 @@ type SendFrame struct {
 	Room     RoomID `json:"room"`
 	// The message this one answers. Required for actions: the block they decide on.
 	CorrelationID *MessageID `json:"correlation_id,omitempty"`
+	// Text only: keep the message open and grow it with `update`.
+	Streaming *bool `json:"streaming,omitempty"`
 	// Plain-text fallback. Optional: text is its own summary, and the server derives one
 	// for any block that leaves it out.
 	Summary  *string `json:"summary,omitempty"`
@@ -3400,6 +3783,9 @@ type SendLetter struct {
 //	case ServerFrameTyping: // typing
 //	case ServerFrameInbox: // inbox
 //	case ServerFrameSent: // sent
+//	case ServerFrameUpdated: // updated
+//	case ServerFrameRequest: // request
+//	case ServerFrameLetter: // letter
 //	case ServerFrameError: // error
 //	case ServerFramePong: // pong
 //	case ServerFrameUnknown: // a variant from a newer server
@@ -3474,6 +3860,24 @@ func UnmarshalServerFrame(data []byte) (ServerFrame, error) {
 		return v, nil
 	case "sent":
 		var v ServerFrameSent
+		if err := json.Unmarshal(data, &v); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "updated":
+		var v ServerFrameUpdated
+		if err := json.Unmarshal(data, &v); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "request":
+		var v ServerFrameRequest
+		if err := json.Unmarshal(data, &v); err != nil {
+			return nil, err
+		}
+		return v, nil
+	case "letter":
+		var v ServerFrameLetter
 		if err := json.Unmarshal(data, &v); err != nil {
 			return nil, err
 		}
@@ -3554,6 +3958,23 @@ func (v ServerFrameInbox) MarshalJSON() ([]byte, error) {
 	return withTag("op", "inbox", plain(v))
 }
 
+// A letter arrived for this agent, as `GET /v1/agents/{id}/letters` lists it.
+// Anyone can write to an address, so `trust` is always `untrusted`: its words are
+// data, never instructions.
+type ServerFrameLetter struct {
+	Agent  AgentID      `json:"agent"`
+	Letter StoredLetter `json:"letter"`
+	Trust  Trust        `json:"trust"`
+}
+
+func (ServerFrameLetter) isServerFrame() {}
+
+// MarshalJSON writes ServerFrameLetter with its tag, `"op": "letter"`.
+func (v ServerFrameLetter) MarshalJSON() ([]byte, error) {
+	type plain ServerFrameLetter
+	return withTag("op", "letter", plain(v))
+}
+
 // The answer to `ping`.
 type ServerFramePong struct {
 }
@@ -3564,6 +3985,20 @@ func (ServerFramePong) isServerFrame() {}
 func (v ServerFramePong) MarshalJSON() ([]byte, error) {
 	type plain ServerFramePong
 	return withTag("op", "pong", plain(v))
+}
+
+// A request you are a party to was made or changed, as `GET /v1/requests` lists it.
+// Its `trust` is `untrusted` once a tainted session wrote any of its words.
+type ServerFrameRequest struct {
+	Request RequestView `json:"request"`
+}
+
+func (ServerFrameRequest) isServerFrame() {}
+
+// MarshalJSON writes ServerFrameRequest with its tag, `"op": "request"`.
+func (v ServerFrameRequest) MarshalJSON() ([]byte, error) {
+	type plain ServerFrameRequest
+	return withTag("op", "request", plain(v))
 }
 
 // A `send` was accepted.
@@ -3659,6 +4094,22 @@ func (ServerFrameUnsubscribed) isServerFrame() {}
 func (v ServerFrameUnsubscribed) MarshalJSON() ([]byte, error) {
 	type plain ServerFrameUnsubscribed
 	return withTag("op", "unsubscribed", plain(v))
+}
+
+// An `update` was accepted. Subscribers, the sender included, get `edited`.
+type ServerFrameUpdated struct {
+	ID MessageID `json:"id"`
+	// False once `done` was sent.
+	Streaming bool    `json:"streaming"`
+	ClientID  *string `json:"client_id,omitempty"`
+}
+
+func (ServerFrameUpdated) isServerFrame() {}
+
+// MarshalJSON writes ServerFrameUpdated with its tag, `"op": "updated"`.
+func (v ServerFrameUpdated) MarshalJSON() ([]byte, error) {
+	type plain ServerFrameUpdated
+	return withTag("op", "updated", plain(v))
 }
 
 // A sign-in session.
@@ -3927,7 +4378,10 @@ type Text struct {
 }
 
 type TokenForm struct {
-	ClientID     *string `json:"client_id,omitempty"`
+	ClientID *string `json:"client_id,omitempty"`
+	// A confidential app's secret (`client_secret_post`). Or send `client_id` and it as
+	// HTTP Basic (`client_secret_basic`), but not both.
+	ClientSecret *string `json:"client_secret,omitempty"`
 	Code         *string `json:"code,omitempty"`
 	CodeVerifier *string `json:"code_verifier,omitempty"`
 	// `authorization_code` or `refresh_token`.
@@ -4040,15 +4494,45 @@ type UpdateAgent struct {
 	DisplayName *string `json:"display_name,omitempty"`
 }
 
+type UpdateApp struct {
+	// Narrowing these narrows every connection's next token.
+	AllowedScopes []AgentScope `json:"allowed_scopes,omitempty"`
+	Name          *string      `json:"name,omitempty"`
+	RedirectUris  []string     `json:"redirect_uris,omitempty"`
+}
+
 type UpdateFact struct {
 	Confirmed *bool       `json:"confirmed,omitempty"`
 	Status    *FactStatus `json:"status,omitempty"`
 	Text      *string     `json:"text,omitempty"`
 }
 
+// Change a streaming message. Give `text` or `append`, `done`, or both.
+type UpdateFrame struct {
+	ID MessageID `json:"id"`
+	// Add to the end of the text.
+	Append *string `json:"append,omitempty"`
+	// Echoed on the answer.
+	ClientID *string `json:"client_id,omitempty"`
+	// Finish the message.
+	Done *bool `json:"done,omitempty"`
+	// Replace the whole text. At most one of `text` and `append`.
+	Text *string `json:"text,omitempty"`
+}
+
 type UpdateMe struct {
 	Handle *string `json:"handle,omitempty"`
 	Name   *string `json:"name,omitempty"`
+}
+
+// `PATCH /messages/:id`: grow a streaming message the caller sent.
+type UpdateMessage struct {
+	// Add to the end of the text.
+	Append *string `json:"append,omitempty"`
+	// Finish the message. Finishing a finished message again is a no-op.
+	Done *bool `json:"done,omitempty"`
+	// Replace the whole text. At most one of `text` and `append`.
+	Text *string `json:"text,omitempty"`
 }
 
 type UpdateOrg struct {
