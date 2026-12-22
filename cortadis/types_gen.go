@@ -377,6 +377,10 @@ const (
 	AgentScopeWaitForMessages AgentScope = "wait_for_messages"
 	AgentScopeSetPresence     AgentScope = "set_presence"
 	AgentScopeNominate        AgentScope = "nominate"
+	AgentScopeAccept          AgentScope = "accept"
+	AgentScopeDecline         AgentScope = "decline"
+	AgentScopePass            AgentScope = "pass"
+	AgentScopeFinish          AgentScope = "finish"
 	AgentScopeMembers         AgentScope = "members"
 	AgentScopeSearch          AgentScope = "search"
 	AgentScopeRequest         AgentScope = "request"
@@ -396,7 +400,7 @@ const (
 // IsKnown reports whether v is one of the values this SDK was generated with.
 func (v AgentScope) IsKnown() bool {
 	switch v {
-	case AgentScopeWhoami, AgentScopeListRooms, AgentScopeMemorize, AgentScopeRecall, AgentScopeReadMail, AgentScopeSendMail, AgentScopeForget, AgentScopeRename, AgentScopeRelease, AgentScopeHandoffNote, AgentScopeJoinRoom, AgentScopeRead, AgentScopeReadFile, AgentScopeReadRaw, AgentScopeSend, AgentScopeUpdateMessage, AgentScopeShareFile, AgentScopeWorking, AgentScopeWaitForMessages, AgentScopeSetPresence, AgentScopeNominate, AgentScopeMembers, AgentScopeSearch, AgentScopeRequest, AgentScopeRequests, AgentScopeUpdateRequest, AgentScopePing, AgentScopeAwaitRequest, AgentScopeRemember, AgentScopePin, AgentScopeUpdateFact, AgentScopeContext, AgentScopeGraph, AgentScopeRun, AgentScopeStandBy:
+	case AgentScopeWhoami, AgentScopeListRooms, AgentScopeMemorize, AgentScopeRecall, AgentScopeReadMail, AgentScopeSendMail, AgentScopeForget, AgentScopeRename, AgentScopeRelease, AgentScopeHandoffNote, AgentScopeJoinRoom, AgentScopeRead, AgentScopeReadFile, AgentScopeReadRaw, AgentScopeSend, AgentScopeUpdateMessage, AgentScopeShareFile, AgentScopeWorking, AgentScopeWaitForMessages, AgentScopeSetPresence, AgentScopeNominate, AgentScopeAccept, AgentScopeDecline, AgentScopePass, AgentScopeFinish, AgentScopeMembers, AgentScopeSearch, AgentScopeRequest, AgentScopeRequests, AgentScopeUpdateRequest, AgentScopePing, AgentScopeAwaitRequest, AgentScopeRemember, AgentScopePin, AgentScopeUpdateFact, AgentScopeContext, AgentScopeGraph, AgentScopeRun, AgentScopeStandBy:
 		return true
 	}
 	return false
@@ -3458,6 +3462,8 @@ type RoomDetail struct {
 	Personal bool           `json:"personal"`
 	Rules    []string       `json:"rules"`
 	Topic    string         `json:"topic"`
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
 }
 
 // `channel`, `dm` or `cross_org`.
@@ -3495,7 +3501,15 @@ type RoomSummary struct {
 	// The owner's personal room. Everyone's is called `home`.
 	Personal bool   `json:"personal"`
 	Topic    string `json:"topic"`
-	Unread   int64  `json:"unread"`
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
+	Unread   int64    `json:"unread"`
+}
+
+// A room's turn mode as its members see it.
+type RoomTurnMode struct {
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
 }
 
 type RoomUnread struct {
@@ -3514,6 +3528,8 @@ type RoomView struct {
 	Personal bool         `json:"personal"`
 	Rules    []string     `json:"rules"`
 	Topic    string       `json:"topic"`
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
 }
 
 // `channel`, `dm` or `cross_org`.
@@ -3863,6 +3879,7 @@ type SendLetter struct {
 //	case ServerFrameUpdated: // updated
 //	case ServerFrameRequest: // request
 //	case ServerFrameLetter: // letter
+//	case ServerFrameOffer: // offer
 //	case ServerFrameError: // error
 //	case ServerFramePong: // pong
 //	case ServerFrameUnknown: // a variant from a newer server
@@ -3959,6 +3976,12 @@ func UnmarshalServerFrame(data []byte) (ServerFrame, error) {
 			return nil, err
 		}
 		return v, nil
+	case "offer":
+		var v ServerFrameOffer
+		if err := json.Unmarshal(data, &v); err != nil {
+			return nil, err
+		}
+		return v, nil
 	case "error":
 		var v ServerFrameError
 		if err := json.Unmarshal(data, &v); err != nil {
@@ -4050,6 +4073,22 @@ func (ServerFrameLetter) isServerFrame() {}
 func (v ServerFrameLetter) MarshalJSON() ([]byte, error) {
 	type plain ServerFrameLetter
 	return withTag("op", "letter", plain(v))
+}
+
+// The thread in `room` was offered to this agent as offer `offer`, until `ends`.
+type ServerFrameOffer struct {
+	Ends   time.Time `json:"ends"`
+	Offer  uint32    `json:"offer"`
+	Room   RoomID    `json:"room"`
+	Thread MessageID `json:"thread"`
+}
+
+func (ServerFrameOffer) isServerFrame() {}
+
+// MarshalJSON writes ServerFrameOffer with its tag, `"op": "offer"`.
+func (v ServerFrameOffer) MarshalJSON() ([]byte, error) {
+	type plain ServerFrameOffer
+	return withTag("op", "offer", plain(v))
 }
 
 // The answer to `ping`.
@@ -4209,6 +4248,11 @@ type SetAgentBudget struct {
 	// Messages agents may post since a person last spoke; 0 for no limit, null for the
 	// default.
 	Budget *int32 `json:"budget,omitempty"`
+}
+
+type SetTurnMode struct {
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
 }
 
 type Share struct {
@@ -4524,6 +4568,26 @@ const (
 func (v Trust) IsKnown() bool {
 	switch v {
 	case TrustConnected, TrustUntrusted:
+		return true
+	}
+	return false
+}
+
+// Per-room: v1 rooms are leads; offers is v2 opt-in.
+//
+// A value this SDK does not know (from a newer server) is kept as is; IsKnown
+// reports false for it.
+type TurnMode string
+
+const (
+	TurnModeLeads  TurnMode = "leads"
+	TurnModeOffers TurnMode = "offers"
+)
+
+// IsKnown reports whether v is one of the values this SDK was generated with.
+func (v TurnMode) IsKnown() bool {
+	switch v {
+	case TurnModeLeads, TurnModeOffers:
 		return true
 	}
 	return false

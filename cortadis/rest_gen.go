@@ -264,6 +264,9 @@ type AddMemberJSONRequestBody = AddMember
 // SendMessageJSONRequestBody defines body for SendMessage for application/json ContentType.
 type SendMessageJSONRequestBody = MessageDraft
 
+// SetTurnModeJSONRequestBody defines body for SetTurnMode for application/json ContentType.
+type SetTurnModeJSONRequestBody = SetTurnMode
+
 // SendTypingJSONRequestBody defines body for SendTyping for application/json ContentType.
 type SendTypingJSONRequestBody = TypingBody
 
@@ -1351,6 +1354,25 @@ type RawAPI interface {
 	//
 	// Corresponds with POST /v1/rooms/{id}/messages (the `SendMessage` operationId).
 	SendMessage(ctx context.Context, id RoomID, params *SendMessageParams, body SendMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTurnMode `GET /rooms/:id/turn-mode`: whether the room takes turns by leads or offers.
+	//
+	// Corresponds with GET /v1/rooms/{id}/turn-mode (the `GetTurnMode` operationId).
+	GetTurnMode(ctx context.Context, id RoomID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetTurnModeWithBody `PUT /rooms/:id/turn-mode`: moderators change it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/rooms/{id}/turn-mode (the `SetTurnMode` operationId).
+	SetTurnModeWithBody(ctx context.Context, id RoomID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetTurnMode `PUT /rooms/:id/turn-mode`: moderators change it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/rooms/{id}/turn-mode (the `SetTurnMode` operationId).
+	SetTurnMode(ctx context.Context, id RoomID, body SetTurnModeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SendTypingWithBody `POST /rooms/:id/typing`, for clients without a socket, such as harness hooks. The
 	// body is optional: `{ "text": "Reading src/auth.rs" }` adds a working status.
@@ -4060,6 +4082,55 @@ func (c *rawClient) SendMessageWithBody(ctx context.Context, id RoomID, params *
 // Corresponds with POST /v1/rooms/{id}/messages (the `SendMessage` operationId).
 func (c *rawClient) SendMessage(ctx context.Context, id RoomID, params *SendMessageParams, body SendMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSendMessageRequest(c.Server, id, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTurnMode `GET /rooms/:id/turn-mode`: whether the room takes turns by leads or offers.
+//
+// Corresponds with GET /v1/rooms/{id}/turn-mode (the `GetTurnMode` operationId).
+func (c *rawClient) GetTurnMode(ctx context.Context, id RoomID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTurnModeRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetTurnModeWithBody `PUT /rooms/:id/turn-mode`: moderators change it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/rooms/{id}/turn-mode (the `SetTurnMode` operationId).
+func (c *rawClient) SetTurnModeWithBody(ctx context.Context, id RoomID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetTurnModeRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetTurnMode `PUT /rooms/:id/turn-mode`: moderators change it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/rooms/{id}/turn-mode (the `SetTurnMode` operationId).
+func (c *rawClient) SetTurnMode(ctx context.Context, id RoomID, body SetTurnModeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetTurnModeRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9284,6 +9355,87 @@ func NewSendMessageRequestWithBody(server string, id RoomID, params *SendMessage
 	return req, nil
 }
 
+// NewGetTurnModeRequest constructs an http.Request for the GetTurnMode method
+func NewGetTurnModeRequest(server string, id RoomID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/rooms/" + pathParam0 + "/turn-mode"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetTurnModeRequest calls the generic SetTurnMode builder with application/json body
+func NewSetTurnModeRequest(server string, id RoomID, body SetTurnModeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetTurnModeRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetTurnModeRequestWithBody constructs an http.Request for the SetTurnMode method, with any body, and a specified content type
+func NewSetTurnModeRequestWithBody(server string, id RoomID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/rooms/" + pathParam0 + "/turn-mode"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSendTypingRequest calls the generic SendTyping builder with application/json body
 func NewSendTypingRequest(server string, id RoomID, body SendTypingJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -10969,6 +11121,27 @@ type APIInterface interface {
 	//
 	// Corresponds with POST /v1/rooms/{id}/messages (the `SendMessage` operationId).
 	SendMessageWithResponse(ctx context.Context, id RoomID, params *SendMessageParams, body SendMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SendMessageResponse, error)
+
+	// GetTurnModeWithResponse `GET /rooms/:id/turn-mode`: whether the room takes turns by leads or offers.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/rooms/{id}/turn-mode (the `GetTurnMode` operationId).
+	GetTurnModeWithResponse(ctx context.Context, id RoomID, reqEditors ...RequestEditorFn) (*GetTurnModeResponse, error)
+
+	// SetTurnModeWithBodyWithResponse `PUT /rooms/:id/turn-mode`: moderators change it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/rooms/{id}/turn-mode (the `SetTurnMode` operationId).
+	SetTurnModeWithBodyWithResponse(ctx context.Context, id RoomID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetTurnModeResponse, error)
+
+	// SetTurnModeWithResponse `PUT /rooms/:id/turn-mode`: moderators change it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/rooms/{id}/turn-mode (the `SetTurnMode` operationId).
+	SetTurnModeWithResponse(ctx context.Context, id RoomID, body SetTurnModeJSONRequestBody, reqEditors ...RequestEditorFn) (*SetTurnModeResponse, error)
 
 	// SendTypingWithBodyWithResponse `POST /rooms/:id/typing`, for clients without a socket, such as harness hooks. The
 	// body is optional: `{ "text": "Reading src/auth.rs" }` adds a working status.
@@ -16599,6 +16772,102 @@ func (r SendMessageResponse) ContentType() string {
 	return ""
 }
 
+type GetTurnModeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RoomTurnMode
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTurnModeResponse) GetJSON200() *RoomTurnMode {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetTurnModeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTurnModeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTurnModeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTurnModeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTurnModeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetTurnModeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RoomTurnMode
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetTurnModeResponse) GetJSON200() *RoomTurnMode {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetTurnModeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetTurnModeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetTurnModeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetTurnModeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetTurnModeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SendTypingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -19320,6 +19589,45 @@ func (c *API) SendMessageWithResponse(ctx context.Context, id RoomID, params *Se
 		return nil, err
 	}
 	return ParseSendMessageResponse(rsp)
+}
+
+// GetTurnModeWithResponse `GET /rooms/:id/turn-mode`: whether the room takes turns by leads or offers.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/rooms/{id}/turn-mode (the `GetTurnMode` operationId).
+func (c *API) GetTurnModeWithResponse(ctx context.Context, id RoomID, reqEditors ...RequestEditorFn) (*GetTurnModeResponse, error) {
+	rsp, err := c.GetTurnMode(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTurnModeResponse(rsp)
+}
+
+// SetTurnModeWithBodyWithResponse `PUT /rooms/:id/turn-mode`: moderators change it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/rooms/{id}/turn-mode (the `SetTurnMode` operationId).
+func (c *API) SetTurnModeWithBodyWithResponse(ctx context.Context, id RoomID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetTurnModeResponse, error) {
+	rsp, err := c.SetTurnModeWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetTurnModeResponse(rsp)
+}
+
+// SetTurnModeWithResponse `PUT /rooms/:id/turn-mode`: moderators change it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/rooms/{id}/turn-mode (the `SetTurnMode` operationId).
+func (c *API) SetTurnModeWithResponse(ctx context.Context, id RoomID, body SetTurnModeJSONRequestBody, reqEditors ...RequestEditorFn) (*SetTurnModeResponse, error) {
+	rsp, err := c.SetTurnMode(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetTurnModeResponse(rsp)
 }
 
 // SendTypingWithBodyWithResponse `POST /rooms/:id/typing`, for clients without a socket, such as harness hooks. The
@@ -23413,6 +23721,72 @@ func ParseSendMessageResponse(rsp *http.Response) (*SendMessageResponse, error) 
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetTurnModeResponse parses an HTTP response from a GetTurnModeWithResponse call
+func ParseGetTurnModeResponse(rsp *http.Response) (*GetTurnModeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTurnModeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RoomTurnMode
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetTurnModeResponse parses an HTTP response from a SetTurnModeWithResponse call
+func ParseSetTurnModeResponse(rsp *http.Response) (*SetTurnModeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetTurnModeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RoomTurnMode
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
