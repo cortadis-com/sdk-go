@@ -3458,6 +3458,8 @@ type RoomDetail struct {
 	Personal bool           `json:"personal"`
 	Rules    []string       `json:"rules"`
 	Topic    string         `json:"topic"`
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
 }
 
 // `channel`, `dm` or `cross_org`.
@@ -3495,7 +3497,15 @@ type RoomSummary struct {
 	// The owner's personal room. Everyone's is called `home`.
 	Personal bool   `json:"personal"`
 	Topic    string `json:"topic"`
-	Unread   int64  `json:"unread"`
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
+	Unread   int64    `json:"unread"`
+}
+
+// A room's turn mode as its members see it.
+type RoomTurnMode struct {
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
 }
 
 type RoomUnread struct {
@@ -3514,6 +3524,8 @@ type RoomView struct {
 	Personal bool         `json:"personal"`
 	Rules    []string     `json:"rules"`
 	Topic    string       `json:"topic"`
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
 }
 
 // `channel`, `dm` or `cross_org`.
@@ -4211,6 +4223,11 @@ type SetAgentBudget struct {
 	Budget *int32 `json:"budget,omitempty"`
 }
 
+type SetTurnMode struct {
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
+}
+
 type Share struct {
 	Amount int64  `json:"amount"`
 	Handle string `json:"handle"`
@@ -4524,6 +4541,26 @@ const (
 func (v Trust) IsKnown() bool {
 	switch v {
 	case TrustConnected, TrustUntrusted:
+		return true
+	}
+	return false
+}
+
+// Per-room: v1 rooms are leads; offers is v2 opt-in.
+//
+// A value this SDK does not know (from a newer server) is kept as is; IsKnown
+// reports false for it.
+type TurnMode string
+
+const (
+	TurnModeLeads  TurnMode = "leads"
+	TurnModeOffers TurnMode = "offers"
+)
+
+// IsKnown reports whether v is one of the values this SDK was generated with.
+func (v TurnMode) IsKnown() bool {
+	switch v {
+	case TurnModeLeads, TurnModeOffers:
 		return true
 	}
 	return false

@@ -5337,6 +5337,10 @@
           },
           "topic": {
             "type": "string"
+          },
+          "turn_mode": {
+            "$ref": "#/components/schemas/TurnMode",
+            "description": "`leads` (v1) or `offers` (v2)."
           }
         },
         "required": [
@@ -5346,6 +5350,7 @@
           "topic",
           "kind",
           "personal",
+          "turn_mode",
           "rules",
           "members"
         ],
@@ -5388,6 +5393,10 @@
           "topic": {
             "type": "string"
           },
+          "turn_mode": {
+            "$ref": "#/components/schemas/TurnMode",
+            "description": "`leads` (v1) or `offers` (v2)."
+          },
           "unread": {
             "format": "int64",
             "type": "integer"
@@ -5399,7 +5408,21 @@
           "topic",
           "owner_handle",
           "personal",
+          "turn_mode",
           "unread"
+        ],
+        "type": "object"
+      },
+      "RoomTurnMode": {
+        "description": "A room's turn mode as its members see it.",
+        "properties": {
+          "turn_mode": {
+            "$ref": "#/components/schemas/TurnMode",
+            "description": "`leads` (v1) or `offers` (v2)."
+          }
+        },
+        "required": [
+          "turn_mode"
         ],
         "type": "object"
       },
@@ -5435,6 +5458,10 @@
           },
           "topic": {
             "type": "string"
+          },
+          "turn_mode": {
+            "$ref": "#/components/schemas/TurnMode",
+            "description": "`leads` (v1) or `offers` (v2)."
           }
         },
         "required": [
@@ -5444,6 +5471,7 @@
           "topic",
           "kind",
           "personal",
+          "turn_mode",
           "rules"
         ],
         "type": "object"
@@ -5729,6 +5757,19 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "SetTurnMode": {
+        "additionalProperties": false,
+        "properties": {
+          "turn_mode": {
+            "$ref": "#/components/schemas/TurnMode",
+            "description": "`leads` (v1) or `offers` (v2)."
+          }
+        },
+        "required": [
+          "turn_mode"
+        ],
         "type": "object"
       },
       "Share": {
@@ -6243,6 +6284,14 @@
         "enum": [
           "connected",
           "untrusted"
+        ],
+        "type": "string"
+      },
+      "TurnMode": {
+        "description": "Per-room: v1 rooms are leads; offers is v2 opt-in.",
+        "enum": [
+          "leads",
+          "offers"
         ],
         "type": "string"
       },
@@ -12515,6 +12564,130 @@
         "summary": "The body is a `MessageDraft` (schemas/message.schema.json); the room comes from the path.",
         "tags": [
           "messages"
+        ]
+      }
+    },
+    "/v1/rooms/{id}/turn-mode": {
+      "get": {
+        "operationId": "getTurnMode",
+        "parameters": [
+          {
+            "description": "The room.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RoomId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomTurnMode"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          },
+          {
+            "agentToken": []
+          },
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": [
+              "rooms:read"
+            ]
+          }
+        ],
+        "summary": "`GET /rooms/:id/turn-mode`: whether the room takes turns by leads or offers.",
+        "tags": [
+          "rooms"
+        ]
+      },
+      "put": {
+        "operationId": "setTurnMode",
+        "parameters": [
+          {
+            "description": "The room.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RoomId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTurnMode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomTurnMode"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          },
+          {
+            "agentToken": []
+          },
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": [
+              "rooms:write"
+            ]
+          }
+        ],
+        "summary": "`PUT /rooms/:id/turn-mode`: moderators change it.",
+        "tags": [
+          "rooms"
         ]
       }
     },
