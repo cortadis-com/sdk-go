@@ -51,6 +51,10 @@ func (v *APIKeyView) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+type AcceptInvite struct {
+	Token string `json:"token"`
+}
+
 // `202`: the message is in the log; the read model catches up.
 type Accepted struct {
 	ID MessageID `json:"id"`
@@ -377,6 +381,10 @@ const (
 	AgentScopeWaitForMessages AgentScope = "wait_for_messages"
 	AgentScopeSetPresence     AgentScope = "set_presence"
 	AgentScopeNominate        AgentScope = "nominate"
+	AgentScopeAccept          AgentScope = "accept"
+	AgentScopeDecline         AgentScope = "decline"
+	AgentScopePass            AgentScope = "pass"
+	AgentScopeFinish          AgentScope = "finish"
 	AgentScopeMembers         AgentScope = "members"
 	AgentScopeSearch          AgentScope = "search"
 	AgentScopeRequest         AgentScope = "request"
@@ -396,7 +404,7 @@ const (
 // IsKnown reports whether v is one of the values this SDK was generated with.
 func (v AgentScope) IsKnown() bool {
 	switch v {
-	case AgentScopeWhoami, AgentScopeListRooms, AgentScopeMemorize, AgentScopeRecall, AgentScopeReadMail, AgentScopeSendMail, AgentScopeForget, AgentScopeRename, AgentScopeRelease, AgentScopeHandoffNote, AgentScopeJoinRoom, AgentScopeRead, AgentScopeReadFile, AgentScopeReadRaw, AgentScopeSend, AgentScopeUpdateMessage, AgentScopeShareFile, AgentScopeWorking, AgentScopeWaitForMessages, AgentScopeSetPresence, AgentScopeNominate, AgentScopeMembers, AgentScopeSearch, AgentScopeRequest, AgentScopeRequests, AgentScopeUpdateRequest, AgentScopePing, AgentScopeAwaitRequest, AgentScopeRemember, AgentScopePin, AgentScopeUpdateFact, AgentScopeContext, AgentScopeGraph, AgentScopeRun, AgentScopeStandBy:
+	case AgentScopeWhoami, AgentScopeListRooms, AgentScopeMemorize, AgentScopeRecall, AgentScopeReadMail, AgentScopeSendMail, AgentScopeForget, AgentScopeRename, AgentScopeRelease, AgentScopeHandoffNote, AgentScopeJoinRoom, AgentScopeRead, AgentScopeReadFile, AgentScopeReadRaw, AgentScopeSend, AgentScopeUpdateMessage, AgentScopeShareFile, AgentScopeWorking, AgentScopeWaitForMessages, AgentScopeSetPresence, AgentScopeNominate, AgentScopeAccept, AgentScopeDecline, AgentScopePass, AgentScopeFinish, AgentScopeMembers, AgentScopeSearch, AgentScopeRequest, AgentScopeRequests, AgentScopeUpdateRequest, AgentScopePing, AgentScopeAwaitRequest, AgentScopeRemember, AgentScopePin, AgentScopeUpdateFact, AgentScopeContext, AgentScopeGraph, AgentScopeRun, AgentScopeStandBy:
 		return true
 	}
 	return false
@@ -1578,6 +1586,13 @@ type CreateOrg struct {
 	Name   string `json:"name"`
 }
 
+type CreateProject struct {
+	Name        string  `json:"name"`
+	Description *string `json:"description,omitempty"`
+	// Make the org's project instead of your own. You must own or administer the org.
+	OrgID *OrgID `json:"org_id,omitempty"`
+}
+
 type CreateRoom struct {
 	Name  string  `json:"name"`
 	Topic *string `json:"topic,omitempty"`
@@ -1620,6 +1635,11 @@ func (v DecisionViewOutcome) IsKnown() bool {
 		return true
 	}
 	return false
+}
+
+type DeleteOrg struct {
+	// The org handle, typed to confirm.
+	Handle string `json:"handle"`
 }
 
 type DeviceAuthorization struct {
@@ -2183,6 +2203,24 @@ func (v FileStatus) IsKnown() bool {
 	return false
 }
 
+type FinishEmailOtp struct {
+	Code  string `json:"code"`
+	Email string `json:"email"`
+}
+
+type FinishPasskeyAuthentication struct {
+	ChallengeID string `json:"challenge_id"`
+	// The browser's `PublicKeyCredential` from `navigator.credentials.get`.
+	Credential json.RawMessage `json:"credential"`
+}
+
+type FinishPasskeyRegistration struct {
+	ChallengeID string `json:"challenge_id"`
+	// The browser's `PublicKeyCredential` from `navigator.credentials.create`.
+	Credential json.RawMessage `json:"credential"`
+	Name       *string         `json:"name,omitempty"`
+}
+
 // A connected app's grant.
 type GrantID string
 
@@ -2344,6 +2382,41 @@ func (v Intent) IsKnown() bool {
 
 type Interject struct {
 	Text string `json:"text"`
+}
+
+// An invite, with the token shown once.
+type InviteCreated struct {
+	ExpiresAt time.Time         `json:"expires_at"`
+	ID        string            `json:"id"`
+	Inviter   string            `json:"inviter"`
+	OrgID     string            `json:"org_id"`
+	Role      InviteCreatedRole `json:"role"`
+	Token     string            `json:"token"`
+	Email     *string           `json:"email,omitempty"`
+	Handle    *string           `json:"handle,omitempty"`
+}
+
+// A value this SDK does not know (from a newer server) is kept as is; IsKnown
+// reports false for it.
+type InviteCreatedRole string
+
+const (
+	InviteCreatedRoleOwner  InviteCreatedRole = "owner"
+	InviteCreatedRoleAdmin  InviteCreatedRole = "admin"
+	InviteCreatedRoleMember InviteCreatedRole = "member"
+)
+
+// IsKnown reports whether v is one of the values this SDK was generated with.
+func (v InviteCreatedRole) IsKnown() bool {
+	switch v {
+	case InviteCreatedRoleOwner, InviteCreatedRoleAdmin, InviteCreatedRoleMember:
+		return true
+	}
+	return false
+}
+
+type InviteList struct {
+	Invites []OrgInvite `json:"invites"`
 }
 
 type IssueToken struct {
@@ -2915,6 +2988,32 @@ func (v NewDomainKind) IsKnown() bool {
 	return false
 }
 
+// Name exactly one of `handle` and `email`.
+type NewInvite struct {
+	Role   NewInviteRole `json:"role"`
+	Email  *string       `json:"email,omitempty"`
+	Handle *string       `json:"handle,omitempty"`
+}
+
+// A value this SDK does not know (from a newer server) is kept as is; IsKnown
+// reports false for it.
+type NewInviteRole string
+
+const (
+	NewInviteRoleOwner  NewInviteRole = "owner"
+	NewInviteRoleAdmin  NewInviteRole = "admin"
+	NewInviteRoleMember NewInviteRole = "member"
+)
+
+// IsKnown reports whether v is one of the values this SDK was generated with.
+func (v NewInviteRole) IsKnown() bool {
+	switch v {
+	case NewInviteRoleOwner, NewInviteRoleAdmin, NewInviteRoleMember:
+		return true
+	}
+	return false
+}
+
 type NewMachine struct {
 	Kind NewMachineKind `json:"kind"`
 	Name string         `json:"name"`
@@ -2975,6 +3074,36 @@ type OrgDetail struct {
 
 // An organization.
 type OrgID string
+
+// A pending invite as listed to the org.
+type OrgInvite struct {
+	ExpiresAt time.Time     `json:"expires_at"`
+	ID        string        `json:"id"`
+	Inviter   string        `json:"inviter"`
+	OrgID     string        `json:"org_id"`
+	Role      OrgInviteRole `json:"role"`
+	Email     *string       `json:"email,omitempty"`
+	Handle    *string       `json:"handle,omitempty"`
+}
+
+// A value this SDK does not know (from a newer server) is kept as is; IsKnown
+// reports false for it.
+type OrgInviteRole string
+
+const (
+	OrgInviteRoleOwner  OrgInviteRole = "owner"
+	OrgInviteRoleAdmin  OrgInviteRole = "admin"
+	OrgInviteRoleMember OrgInviteRole = "member"
+)
+
+// IsKnown reports whether v is one of the values this SDK was generated with.
+func (v OrgInviteRole) IsKnown() bool {
+	switch v {
+	case OrgInviteRoleOwner, OrgInviteRoleAdmin, OrgInviteRoleMember:
+		return true
+	}
+	return false
+}
 
 type OrgList struct {
 	Orgs []OrgView `json:"orgs"`
@@ -3129,6 +3258,27 @@ func (v OwnerPerson) MarshalJSON() ([]byte, error) {
 	return withTag("type", "person", plain(v))
 }
 
+// Options the browser needs to start a WebAuthn ceremony, plus the challenge id that
+// finish must send back.
+type PasskeyCeremony struct {
+	ChallengeID string `json:"challenge_id"`
+	// `PublicKeyCredentialCreationOptions` or `PublicKeyCredentialRequestOptions`.
+	Options json.RawMessage `json:"options"`
+}
+
+type PasskeyList struct {
+	Passkeys []PasskeyView `json:"passkeys"`
+}
+
+// A passkey as settings list it. The credential itself stays on the server.
+type PasskeyView struct {
+	CreatedAt  time.Time  `json:"created_at"`
+	ID         string     `json:"id"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+	Name       string     `json:"name"`
+	Transports []string   `json:"transports"`
+}
+
 type PauseBody struct {
 	// When the pause ends by itself; leave out to pause until resumed.
 	Until *time.Time `json:"until,omitempty"`
@@ -3180,6 +3330,50 @@ type PrCheck struct {
 
 // A person (`usr_`) or an agent (`ag_`).
 type Principal string
+
+type ProjectID string
+
+type ProjectList struct {
+	Projects []ProjectView `json:"projects"`
+}
+
+// A project as the gallery lists it.
+type ProjectView struct {
+	// How many chats are in the project.
+	ChatCount   int64     `json:"chat_count"`
+	CreatedAt   time.Time `json:"created_at"`
+	Description string    `json:"description"`
+	ID          ProjectID `json:"id"`
+	// Distinct members across those chats.
+	MemberCount int64     `json:"member_count"`
+	Name        string    `json:"name"`
+	Owner       Owner     `json:"owner"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	// When a chat in the project last had a message. Absent when none have.
+	LastActivity *time.Time `json:"last_activity,omitempty"`
+}
+
+// UnmarshalJSON decodes ProjectView, including its union fields.
+func (v *ProjectView) UnmarshalJSON(data []byte) error {
+	type plain ProjectView
+	var shadow struct {
+		*plain
+		Owner json.RawMessage `json:"owner"`
+	}
+	shadow.plain = (*plain)(v)
+	if err := json.Unmarshal(data, &shadow); err != nil {
+		return err
+	}
+	v.Owner = nil
+	if !isNull(shadow.Owner) {
+		u, err := UnmarshalOwner(shadow.Owner)
+		if err != nil {
+			return fmt.Errorf("decoding ProjectView.owner: %w", err)
+		}
+		v.Owner = u
+	}
+	return nil
+}
 
 // Protected resource metadata (RFC 9728).
 type ProtectedResource struct {
@@ -3297,6 +3491,10 @@ func (v RegisteredClientTokenEndpointAuthMethod) IsKnown() bool {
 		return true
 	}
 	return false
+}
+
+type RenamePasskey struct {
+	Name string `json:"name"`
 }
 
 // Schema only: `Filter::direction`.
@@ -3456,8 +3654,12 @@ type RoomDetail struct {
 	Name     string         `json:"name"`
 	Owner    PersonID       `json:"owner"`
 	Personal bool           `json:"personal"`
-	Rules    []string       `json:"rules"`
-	Topic    string         `json:"topic"`
+	// The project this chat is in, if any.
+	ProjectID *ProjectID `json:"project_id"`
+	Rules     []string   `json:"rules"`
+	Topic     string     `json:"topic"`
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
 }
 
 // `channel`, `dm` or `cross_org`.
@@ -3493,9 +3695,19 @@ type RoomSummary struct {
 	// Who owns it (`@ada`), so a room someone else made can say whose it is.
 	OwnerHandle string `json:"owner_handle"`
 	// The owner's personal room. Everyone's is called `home`.
-	Personal bool   `json:"personal"`
-	Topic    string `json:"topic"`
-	Unread   int64  `json:"unread"`
+	Personal bool `json:"personal"`
+	// The project this chat is in, if any.
+	ProjectID *ProjectID `json:"project_id"`
+	Topic     string     `json:"topic"`
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
+	Unread   int64    `json:"unread"`
+}
+
+// A room's turn mode as its members see it.
+type RoomTurnMode struct {
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
 }
 
 type RoomUnread struct {
@@ -3512,8 +3724,12 @@ type RoomView struct {
 	Name     string       `json:"name"`
 	Owner    PersonID     `json:"owner"`
 	Personal bool         `json:"personal"`
-	Rules    []string     `json:"rules"`
-	Topic    string       `json:"topic"`
+	// The project this chat is in, if any.
+	ProjectID *ProjectID `json:"project_id"`
+	Rules     []string   `json:"rules"`
+	Topic     string     `json:"topic"`
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
 }
 
 // `channel`, `dm` or `cross_org`.
@@ -3863,6 +4079,7 @@ type SendLetter struct {
 //	case ServerFrameUpdated: // updated
 //	case ServerFrameRequest: // request
 //	case ServerFrameLetter: // letter
+//	case ServerFrameOffer: // offer
 //	case ServerFrameError: // error
 //	case ServerFramePong: // pong
 //	case ServerFrameUnknown: // a variant from a newer server
@@ -3959,6 +4176,12 @@ func UnmarshalServerFrame(data []byte) (ServerFrame, error) {
 			return nil, err
 		}
 		return v, nil
+	case "offer":
+		var v ServerFrameOffer
+		if err := json.Unmarshal(data, &v); err != nil {
+			return nil, err
+		}
+		return v, nil
 	case "error":
 		var v ServerFrameError
 		if err := json.Unmarshal(data, &v); err != nil {
@@ -4050,6 +4273,22 @@ func (ServerFrameLetter) isServerFrame() {}
 func (v ServerFrameLetter) MarshalJSON() ([]byte, error) {
 	type plain ServerFrameLetter
 	return withTag("op", "letter", plain(v))
+}
+
+// The thread in `room` was offered to this agent as offer `offer`, until `ends`.
+type ServerFrameOffer struct {
+	Ends   time.Time `json:"ends"`
+	Offer  uint32    `json:"offer"`
+	Room   RoomID    `json:"room"`
+	Thread MessageID `json:"thread"`
+}
+
+func (ServerFrameOffer) isServerFrame() {}
+
+// MarshalJSON writes ServerFrameOffer with its tag, `"op": "offer"`.
+func (v ServerFrameOffer) MarshalJSON() ([]byte, error) {
+	type plain ServerFrameOffer
+	return withTag("op", "offer", plain(v))
 }
 
 // The answer to `ping`.
@@ -4211,6 +4450,11 @@ type SetAgentBudget struct {
 	Budget *int32 `json:"budget,omitempty"`
 }
 
+type SetTurnMode struct {
+	// `leads` (v1) or `offers` (v2).
+	TurnMode TurnMode `json:"turn_mode"`
+}
+
 type Share struct {
 	Amount int64  `json:"amount"`
 	Handle string `json:"handle"`
@@ -4257,6 +4501,10 @@ type SocketTicket struct {
 	// Seconds until it lapses.
 	ExpiresIn int64  `json:"expires_in"`
 	Ticket    string `json:"ticket"`
+}
+
+type StartEmailOtp struct {
+	Email string `json:"email"`
 }
 
 type Step struct {
@@ -4511,6 +4759,10 @@ func (v Tone) IsKnown() bool {
 	return false
 }
 
+type TransferOrg struct {
+	Handle string `json:"handle"`
+}
+
 // A value this SDK does not know (from a newer server) is kept as is; IsKnown
 // reports false for it.
 type Trust string
@@ -4524,6 +4776,26 @@ const (
 func (v Trust) IsKnown() bool {
 	switch v {
 	case TrustConnected, TrustUntrusted:
+		return true
+	}
+	return false
+}
+
+// Per-room: v1 rooms are leads; offers is v2 opt-in.
+//
+// A value this SDK does not know (from a newer server) is kept as is; IsKnown
+// reports false for it.
+type TurnMode string
+
+const (
+	TurnModeLeads  TurnMode = "leads"
+	TurnModeOffers TurnMode = "offers"
+)
+
+// IsKnown reports whether v is one of the values this SDK was generated with.
+func (v TurnMode) IsKnown() bool {
+	switch v {
+	case TurnModeLeads, TurnModeOffers:
 		return true
 	}
 	return false
@@ -4615,6 +4887,11 @@ type UpdateMessage struct {
 type UpdateOrg struct {
 	Handle *string `json:"handle,omitempty"`
 	Name   *string `json:"name,omitempty"`
+}
+
+type UpdateProject struct {
+	Description *string `json:"description,omitempty"`
+	Name        *string `json:"name,omitempty"`
 }
 
 type UpdateRequest struct {
