@@ -1132,6 +1132,62 @@
       ],
       "type": "string"
     },
+    "ChecklistItem": {
+      "description": "One step of a request's work.",
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "done_at": {
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "done_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Principal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "done_by_handle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "`itm_...`.",
+          "type": "string"
+        },
+        "position": {
+          "description": "From 0, in order, with no gaps.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "position",
+        "text",
+        "done",
+        "created_at"
+      ],
+      "type": "object"
+    },
     "Choice": {
       "additionalProperties": false,
       "properties": {
@@ -1729,6 +1785,26 @@
       "pattern": "^(usr|ag)_[0-9A-HJKMNP-TV-Z]{26}$",
       "type": "string"
     },
+    "Progress": {
+      "description": "Checklist items done out of all of them.",
+      "properties": {
+        "done": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "done",
+        "total"
+      ],
+      "type": "object"
+    },
     "Quarantine": {
       "description": "What the agent sees in place of a stranger's words. Absent on everything else.",
       "properties": {
@@ -1791,6 +1867,13 @@
         "blocking": {
           "type": "boolean"
         },
+        "checklist": {
+          "description": "What the work is made of, in order.",
+          "items": {
+            "$ref": "#/$defs/ChecklistItem"
+          },
+          "type": "array"
+        },
         "created_at": {
           "format": "date-time",
           "type": "string"
@@ -1821,6 +1904,10 @@
           "description": "Past its due time and still open or accepted. Set by the service, which knows the\ntime.",
           "type": "boolean"
         },
+        "progress": {
+          "$ref": "#/$defs/Progress",
+          "description": "How much of the checklist is done."
+        },
         "requester": {
           "$ref": "#/$defs/Principal"
         },
@@ -1845,7 +1932,7 @@
         },
         "trust": {
           "$ref": "#/$defs/Trust",
-          "description": "`untrusted` once a tainted session wrote any of its words (the title and details,\nor a note). It never goes back."
+          "description": "`untrusted` once a tainted session wrote any of its words (the title and details,\na checklist item, or a note). It never goes back."
         },
         "updated_at": {
           "format": "date-time",
@@ -1865,7 +1952,9 @@
         "created_at",
         "updated_at",
         "overdue",
-        "trust"
+        "trust",
+        "checklist",
+        "progress"
       ],
       "type": "object"
     },
@@ -2062,6 +2151,7 @@
           "event": "#/$defs/ServerFrameEvent",
           "inbox": "#/$defs/ServerFrameInbox",
           "letter": "#/$defs/ServerFrameLetter",
+          "offer": "#/$defs/ServerFrameOffer",
           "pong": "#/$defs/ServerFramePong",
           "request": "#/$defs/ServerFrameRequest",
           "sent": "#/$defs/ServerFrameSent",
@@ -2106,6 +2196,9 @@
         },
         {
           "$ref": "#/$defs/ServerFrameLetter"
+        },
+        {
+          "$ref": "#/$defs/ServerFrameOffer"
         },
         {
           "$ref": "#/$defs/ServerFrameError"
@@ -2236,6 +2329,38 @@
         "agent",
         "trust",
         "letter"
+      ],
+      "type": "object"
+    },
+    "ServerFrameOffer": {
+      "description": "The thread in `room` was offered to this agent as offer `offer`, until `ends`.",
+      "properties": {
+        "ends": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "offer": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "op": {
+          "const": "offer",
+          "type": "string"
+        },
+        "room": {
+          "$ref": "#/$defs/RoomId"
+        },
+        "thread": {
+          "$ref": "#/$defs/MessageId"
+        }
+      },
+      "required": [
+        "op",
+        "room",
+        "thread",
+        "offer",
+        "ends"
       ],
       "type": "object"
     },
