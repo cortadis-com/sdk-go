@@ -1,6 +1,18 @@
 {
   "components": {
     "schemas": {
+      "AcceptInvite": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
       "Accepted": {
         "description": "`202`: the message is in the log; the read model catches up.",
         "properties": {
@@ -450,7 +462,7 @@
             "description": "The room it is on duty in, while its chat keeps calling stand_by."
           },
           "owner": {
-            "$ref": "#/components/schemas/PersonId"
+            "$ref": "#/components/schemas/Owner"
           },
           "released": {
             "description": "Its last chat released it and none has claimed it since. It keeps its name and\nhistory; any of its owner's chats can claim it.",
@@ -544,6 +556,10 @@
               "wait_for_messages",
               "set_presence",
               "nominate",
+              "accept",
+              "decline",
+              "pass",
+              "finish",
               "members",
               "search",
               "request",
@@ -580,10 +596,11 @@
             "$ref": "#/components/schemas/AgentId"
           },
           "owner": {
-            "$ref": "#/components/schemas/PersonId"
+            "description": "A person (`usr_`) or an org (`org_`).",
+            "type": "string"
           },
           "owner_handle": {
-            "description": "`@ada`.",
+            "description": "`@ada` or `@acme`.",
             "type": "string"
           },
           "scopes": {
@@ -733,7 +750,7 @@
             "description": "The room it is on duty in, while its chat keeps calling stand_by."
           },
           "owner": {
-            "$ref": "#/components/schemas/PersonId"
+            "$ref": "#/components/schemas/Owner"
           },
           "released": {
             "description": "Its last chat released it and none has claimed it since. It keeps its name and\nhistory; any of its owner's chats can claim it.",
@@ -1075,6 +1092,43 @@
           "from",
           "at",
           "versions"
+        ],
+        "type": "object"
+      },
+      "AuditCursor": {
+        "properties": {
+          "before": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before"
+        ],
+        "type": "object"
+      },
+      "AuditList": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/OrgAudit"
+            },
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditCursor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the next page starts; null on the last page."
+          }
+        },
+        "required": [
+          "events",
+          "next"
         ],
         "type": "object"
       },
@@ -2385,6 +2439,17 @@
           "name": {
             "description": "The part after the owner's handle: `cc` in `@ada/cc`.",
             "type": "string"
+          },
+          "org_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrgId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Make the org's agent instead of your own. You must own or administer the org."
           }
         },
         "required": [
@@ -2531,11 +2596,47 @@
         ],
         "type": "object"
       },
+      "CreateProject": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "org_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrgId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Make the org's project instead of your own. You must own or administer the org."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "CreateRoom": {
         "additionalProperties": false,
         "properties": {
           "name": {
             "type": "string"
+          },
+          "org_id": {
+            "description": "The org's room instead of the caller's own (`org_...`). The caller must own or\nadminister the org, and becomes the room's moderator.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "topic": {
             "type": [
@@ -2622,6 +2723,19 @@
           "tool",
           "outcome",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "DeleteOrg": {
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "description": "The org handle, typed to confirm.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle"
         ],
         "type": "object"
       },
@@ -3394,6 +3508,60 @@
         ],
         "type": "string"
       },
+      "FinishEmailOtp": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "code"
+        ],
+        "type": "object"
+      },
+      "FinishPasskeyAuthentication": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge_id": {
+            "type": "string"
+          },
+          "credential": {
+            "description": "The browser's `PublicKeyCredential` from `navigator.credentials.get`."
+          }
+        },
+        "required": [
+          "challenge_id",
+          "credential"
+        ],
+        "type": "object"
+      },
+      "FinishPasskeyRegistration": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge_id": {
+            "type": "string"
+          },
+          "credential": {
+            "description": "The browser's `PublicKeyCredential` from `navigator.credentials.create`."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "challenge_id",
+          "credential"
+        ],
+        "type": "object"
+      },
       "GrantView": {
         "description": "A connection as listed: which client signed in as the person, since when.",
         "properties": {
@@ -3695,6 +3863,70 @@
         },
         "required": [
           "text"
+        ],
+        "type": "object"
+      },
+      "InviteCreated": {
+        "description": "An invite, with the token shown once.",
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "handle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "inviter": {
+            "type": "string"
+          },
+          "org_id": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "inviter",
+          "role",
+          "expires_at",
+          "token"
+        ],
+        "type": "object"
+      },
+      "InviteList": {
+        "properties": {
+          "invites": {
+            "items": {
+              "$ref": "#/components/schemas/OrgInvite"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "invites"
         ],
         "type": "object"
       },
@@ -4484,6 +4716,38 @@
         ],
         "type": "object"
       },
+      "NewInvite": {
+        "additionalProperties": false,
+        "description": "Name exactly one of `handle` and `email`.",
+        "properties": {
+          "email": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "handle": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "type": "object"
+      },
       "NewMachine": {
         "additionalProperties": false,
         "properties": {
@@ -4584,6 +4848,45 @@
         ],
         "type": "object"
       },
+      "OrgAudit": {
+        "description": "One org change, written with the change and never updated.",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "description": "The principal who made the change.",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "details": {
+            "description": "Extra fields for this action, such as the new role or domain kind.",
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "org_id": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "actor",
+          "action",
+          "target",
+          "details",
+          "at"
+        ],
+        "type": "object"
+      },
       "OrgDetail": {
         "properties": {
           "handle": {
@@ -4613,6 +4916,52 @@
       "OrgId": {
         "pattern": "^org_[0-9A-HJKMNP-TV-Z]{26}$",
         "type": "string"
+      },
+      "OrgInvite": {
+        "description": "A pending invite as listed to the org.",
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "handle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "inviter": {
+            "type": "string"
+          },
+          "org_id": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "inviter",
+          "role",
+          "expires_at"
+        ],
+        "type": "object"
       },
       "OrgList": {
         "properties": {
@@ -4666,6 +5015,50 @@
         "required": [
           "handle",
           "role"
+        ],
+        "type": "object"
+      },
+      "OrgRoomList": {
+        "properties": {
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/OrgRoomView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rooms"
+        ],
+        "type": "object"
+      },
+      "OrgRoomView": {
+        "description": "One of an org's rooms, as its members see the list.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "joined": {
+            "description": "Whether the caller is in it.",
+            "type": "boolean"
+          },
+          "member_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "topic",
+          "member_count",
+          "joined"
         ],
         "type": "object"
       },
@@ -4744,6 +5137,72 @@
         "required": [
           "type",
           "id"
+        ],
+        "type": "object"
+      },
+      "PasskeyCeremony": {
+        "description": "Options the browser needs to start a WebAuthn ceremony, plus the challenge id that\nfinish must send back.",
+        "properties": {
+          "challenge_id": {
+            "type": "string"
+          },
+          "options": {
+            "description": "`PublicKeyCredentialCreationOptions` or `PublicKeyCredentialRequestOptions`."
+          }
+        },
+        "required": [
+          "challenge_id",
+          "options"
+        ],
+        "type": "object"
+      },
+      "PasskeyList": {
+        "properties": {
+          "passkeys": {
+            "items": {
+              "$ref": "#/components/schemas/PasskeyView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "passkeys"
+        ],
+        "type": "object"
+      },
+      "PasskeyView": {
+        "description": "A passkey as settings list it. The credential itself stays on the server.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_used_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "transports": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "last_used_at",
+          "transports"
         ],
         "type": "object"
       },
@@ -4851,6 +5310,231 @@
         "description": "A person (`usr_`) or an agent (`ag_`).",
         "pattern": "^(usr|ag)_[0-9A-HJKMNP-TV-Z]{26}$",
         "type": "string"
+      },
+      "ProjectArtifactList": {
+        "properties": {
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectArtifactView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "artifacts"
+        ],
+        "type": "object"
+      },
+      "ProjectArtifactView": {
+        "description": "One artifact or file in a project's list: the newest copy from its chat.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "block": {
+            "description": "`html`, `mermaid`, `doc`, `svg`, `code`, `table`, `vega` or `file`.",
+            "type": "string"
+          },
+          "block_id": {
+            "type": "string"
+          },
+          "file_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UploadKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a file: `image`, `video`, `pdf`, `docx` or `archive`."
+          },
+          "from": {
+            "type": "string"
+          },
+          "from_handle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message_id": {
+            "$ref": "#/components/schemas/MessageId"
+          },
+          "room_id": {
+            "$ref": "#/components/schemas/RoomId"
+          },
+          "room_name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "versions": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message_id",
+          "block",
+          "block_id",
+          "title",
+          "from",
+          "at",
+          "versions",
+          "room_id",
+          "room_name"
+        ],
+        "type": "object"
+      },
+      "ProjectId": {
+        "pattern": "^prj_[0-9A-HJKMNP-TV-Z]{26}$",
+        "type": "string"
+      },
+      "ProjectList": {
+        "properties": {
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "projects"
+        ],
+        "type": "object"
+      },
+      "ProjectMemberList": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectMemberView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "members"
+        ],
+        "type": "object"
+      },
+      "ProjectMemberView": {
+        "description": "A person or org added to a project. The owner is not listed here.",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "added_by": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "description": "A person (`usr_`) or an org (`org_`).",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`person` or `org`.",
+            "enum": [
+              "person",
+              "org"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "description": "Always `member`.",
+            "enum": [
+              "member"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "handle",
+          "name",
+          "role",
+          "added_by",
+          "added_at"
+        ],
+        "type": "object"
+      },
+      "ProjectRoomList": {
+        "properties": {
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/RoomSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rooms"
+        ],
+        "type": "object"
+      },
+      "ProjectView": {
+        "description": "A project as the gallery lists it.",
+        "properties": {
+          "chat_count": {
+            "description": "How many chats are in the project.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "last_activity": {
+            "description": "When a chat in the project last had a message. Absent when none have.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "member_count": {
+            "description": "Distinct members across those chats.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/Owner"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "owner",
+          "name",
+          "description",
+          "created_at",
+          "updated_at",
+          "chat_count",
+          "member_count"
+        ],
+        "type": "object"
       },
       "ProtectedResource": {
         "description": "Protected resource metadata (RFC 9728).",
@@ -5040,6 +5724,18 @@
           "grant_types",
           "response_types",
           "token_endpoint_auth_method"
+        ],
+        "type": "object"
+      },
+      "RenamePasskey": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -5302,6 +5998,10 @@
       "RoomDetail": {
         "description": "`GetRoom`: the room and who is in it.",
         "properties": {
+          "archived": {
+            "description": "An archived org room: off the org's room list, and no one new can join it.",
+            "type": "boolean"
+          },
           "id": {
             "$ref": "#/components/schemas/RoomId"
           },
@@ -5324,10 +6024,22 @@
             "type": "string"
           },
           "owner": {
-            "$ref": "#/components/schemas/PersonId"
+            "description": "A person (`usr_`) or an org (`org_`).",
+            "type": "string"
           },
           "personal": {
             "type": "boolean"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project this chat is in, if any."
           },
           "rules": {
             "items": {
@@ -5337,6 +6049,10 @@
           },
           "topic": {
             "type": "string"
+          },
+          "turn_mode": {
+            "$ref": "#/components/schemas/TurnMode",
+            "description": "`leads` (v1) or `offers` (v2)."
           }
         },
         "required": [
@@ -5346,7 +6062,10 @@
           "topic",
           "kind",
           "personal",
+          "turn_mode",
+          "project_id",
           "rules",
+          "archived",
           "members"
         ],
         "type": "object"
@@ -5385,8 +6104,23 @@
             "description": "The owner's personal room. Everyone's is called `home`.",
             "type": "boolean"
           },
+          "project_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project this chat is in, if any."
+          },
           "topic": {
             "type": "string"
+          },
+          "turn_mode": {
+            "$ref": "#/components/schemas/TurnMode",
+            "description": "`leads` (v1) or `offers` (v2)."
           },
           "unread": {
             "format": "int64",
@@ -5399,13 +6133,32 @@
           "topic",
           "owner_handle",
           "personal",
+          "turn_mode",
+          "project_id",
           "unread"
+        ],
+        "type": "object"
+      },
+      "RoomTurnMode": {
+        "description": "A room's turn mode as its members see it.",
+        "properties": {
+          "turn_mode": {
+            "$ref": "#/components/schemas/TurnMode",
+            "description": "`leads` (v1) or `offers` (v2)."
+          }
+        },
+        "required": [
+          "turn_mode"
         ],
         "type": "object"
       },
       "RoomView": {
         "description": "`GetRoom`, without its members.",
         "properties": {
+          "archived": {
+            "description": "An archived org room: off the org's room list, and no one new can join it.",
+            "type": "boolean"
+          },
           "id": {
             "$ref": "#/components/schemas/RoomId"
           },
@@ -5422,10 +6175,22 @@
             "type": "string"
           },
           "owner": {
-            "$ref": "#/components/schemas/PersonId"
+            "description": "A person (`usr_`) or an org (`org_`).",
+            "type": "string"
           },
           "personal": {
             "type": "boolean"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project this chat is in, if any."
           },
           "rules": {
             "items": {
@@ -5435,6 +6200,10 @@
           },
           "topic": {
             "type": "string"
+          },
+          "turn_mode": {
+            "$ref": "#/components/schemas/TurnMode",
+            "description": "`leads` (v1) or `offers` (v2)."
           }
         },
         "required": [
@@ -5444,7 +6213,10 @@
           "topic",
           "kind",
           "personal",
-          "rules"
+          "turn_mode",
+          "project_id",
+          "rules",
+          "archived"
         ],
         "type": "object"
       },
@@ -5731,6 +6503,19 @@
         },
         "type": "object"
       },
+      "SetTurnMode": {
+        "additionalProperties": false,
+        "properties": {
+          "turn_mode": {
+            "$ref": "#/components/schemas/TurnMode",
+            "description": "`leads` (v1) or `offers` (v2)."
+          }
+        },
+        "required": [
+          "turn_mode"
+        ],
+        "type": "object"
+      },
       "Share": {
         "additionalProperties": false,
         "properties": {
@@ -5823,6 +6608,18 @@
         "required": [
           "ticket",
           "expires_in"
+        ],
+        "type": "object"
+      },
+      "StartEmailOtp": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
         ],
         "type": "object"
       },
@@ -6239,10 +7036,30 @@
         ],
         "type": "string"
       },
+      "TransferOrg": {
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle"
+        ],
+        "type": "object"
+      },
       "Trust": {
         "enum": [
           "connected",
           "untrusted"
+        ],
+        "type": "string"
+      },
+      "TurnMode": {
+        "description": "Per-room: v1 rooms are leads; offers is v2 opt-in.",
+        "enum": [
+          "leads",
+          "offers"
         ],
         "type": "string"
       },
@@ -6276,6 +7093,13 @@
         "properties": {
           "display_name": {
             "description": "`null` or `\"\"` clears it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Rename an org agent: `mail` in `@acme/mail`. Personal agents rename themselves.",
             "type": [
               "string",
               "null"
@@ -6391,6 +7215,24 @@
         "additionalProperties": false,
         "properties": {
           "handle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "UpdateProject": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
             "type": [
               "string",
               "null"
@@ -7058,6 +7900,55 @@
       }
     },
     "/v1/agents/{id}": {
+      "delete": {
+        "operationId": "deleteAgent",
+        "parameters": [
+          {
+            "description": "The agent.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          },
+          {
+            "agentToken": []
+          },
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": [
+              "agents:write"
+            ]
+          }
+        ],
+        "summary": "Delete agent",
+        "tags": [
+          "agents"
+        ]
+      },
       "get": {
         "operationId": "getAgent",
         "parameters": [
@@ -9181,6 +10072,179 @@
         ]
       }
     },
+    "/v1/auth/email": {
+      "post": {
+        "operationId": "startEmailOtp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartEmailOtp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "A code was mailed if the address is valid."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "`POST /auth/email`: mail a 6-digit code. The answer is the same whether or not that\naddress already has an account.",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/email/finish": {
+      "post": {
+        "operationId": "finishEmailOtp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishEmailOtp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            },
+            "description": "OK.",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "`POST /auth/email/finish`: the correct code opens a session.",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkey": {
+      "post": {
+        "operationId": "beginPasskeySignIn",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyCeremony"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "`POST /auth/passkey`: start discoverable passkey authentication.",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkey/finish": {
+      "post": {
+        "operationId": "finishPasskeySignIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishPasskeyAuthentication"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            },
+            "description": "OK.",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "`POST /auth/passkey/finish`: verify the assertion and open a session.",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/v1/auth/providers": {
       "get": {
         "operationId": "listSignInProviders",
@@ -9827,6 +10891,47 @@
         "summary": "Slack and Discord need an app on this server before a person can connect them.",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/v1/invites/accept": {
+      "post": {
+        "operationId": "acceptOrgInvite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInvite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgDetail"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Accept org invite",
+        "tags": [
+          "orgs"
         ]
       }
     },
@@ -10779,6 +11884,49 @@
       }
     },
     "/v1/orgs/{id}": {
+      "delete": {
+        "operationId": "deleteOrg",
+        "parameters": [
+          {
+            "description": "The org (`org_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteOrg"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Delete org",
+        "tags": [
+          "orgs"
+        ]
+      },
       "get": {
         "operationId": "getOrg",
         "parameters": [
@@ -10865,6 +12013,118 @@
           }
         },
         "summary": "Update org",
+        "tags": [
+          "orgs"
+        ]
+      }
+    },
+    "/v1/orgs/{id}/agents": {
+      "get": {
+        "operationId": "listOrgAgents",
+        "parameters": [
+          {
+            "description": "The org (`org_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`GET /orgs/:id/agents`: the org's agents. Members may list them.",
+        "tags": [
+          "orgs"
+        ]
+      }
+    },
+    "/v1/orgs/{id}/audit": {
+      "get": {
+        "operationId": "listOrgAudit",
+        "parameters": [
+          {
+            "description": "The org (`org_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "At most this many; 50 when left out.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The last id of the previous page.",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rows with this action.",
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "List org audit",
         "tags": [
           "orgs"
         ]
@@ -11186,7 +12446,278 @@
         ]
       }
     },
+    "/v1/orgs/{id}/invites": {
+      "get": {
+        "operationId": "listOrgInvites",
+        "parameters": [
+          {
+            "description": "The org (`org_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "List org invites",
+        "tags": [
+          "orgs"
+        ]
+      },
+      "post": {
+        "operationId": "createOrgInvite",
+        "parameters": [
+          {
+            "description": "The org (`org_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewInvite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCreated"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Create org invite",
+        "tags": [
+          "orgs"
+        ]
+      }
+    },
+    "/v1/orgs/{id}/invites/{invite}": {
+      "delete": {
+        "operationId": "revokeOrgInvite",
+        "parameters": [
+          {
+            "description": "The org (`org_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The invite (`inv_...`).",
+            "in": "path",
+            "name": "invite",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Revoke org invite",
+        "tags": [
+          "orgs"
+        ]
+      }
+    },
+    "/v1/orgs/{id}/invites/{invite}/resend": {
+      "post": {
+        "operationId": "resendOrgInvite",
+        "parameters": [
+          {
+            "description": "The org (`org_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The invite (`inv_...`).",
+            "in": "path",
+            "name": "invite",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCreated"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Resend org invite",
+        "tags": [
+          "orgs"
+        ]
+      }
+    },
+    "/v1/orgs/{id}/leave": {
+      "post": {
+        "operationId": "leaveOrg",
+        "parameters": [
+          {
+            "description": "The org (`org_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Left."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Leave org",
+        "tags": [
+          "orgs"
+        ]
+      }
+    },
     "/v1/orgs/{id}/members": {
+      "delete": {
+        "operationId": "removeOrgMember",
+        "parameters": [
+          {
+            "description": "The org (`org_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The member's handle.",
+            "in": "query",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgDetail"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Remove org member",
+        "tags": [
+          "orgs"
+        ]
+      },
       "post": {
         "operationId": "setOrgRole",
         "parameters": [
@@ -11235,6 +12766,288 @@
         "summary": "Set org role",
         "tags": [
           "orgs"
+        ]
+      }
+    },
+    "/v1/orgs/{id}/rooms": {
+      "get": {
+        "operationId": "listOrgRooms",
+        "parameters": [
+          {
+            "description": "The org (`org_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgRoomList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`GET /orgs/:id/rooms`: the org's rooms that are not archived. Members may list them.",
+        "tags": [
+          "orgs"
+        ]
+      }
+    },
+    "/v1/orgs/{id}/transfer": {
+      "post": {
+        "operationId": "transferOrg",
+        "parameters": [
+          {
+            "description": "The org (`org_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferOrg"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgDetail"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Transfer org",
+        "tags": [
+          "orgs"
+        ]
+      }
+    },
+    "/v1/passkeys": {
+      "get": {
+        "operationId": "listPasskeys",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`GET /passkeys`: the signed-in person's passkeys, newest first.",
+        "tags": [
+          "passkeys"
+        ]
+      }
+    },
+    "/v1/passkeys/begin": {
+      "post": {
+        "operationId": "beginPasskeyRegistration",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyCeremony"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`POST /passkeys/begin`: start registering a passkey.",
+        "tags": [
+          "passkeys"
+        ]
+      }
+    },
+    "/v1/passkeys/finish": {
+      "post": {
+        "operationId": "finishPasskeyRegistration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishPasskeyRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyView"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`POST /passkeys/finish`: store the credential the authenticator created.",
+        "tags": [
+          "passkeys"
+        ]
+      }
+    },
+    "/v1/passkeys/{id}": {
+      "delete": {
+        "operationId": "deletePasskey",
+        "parameters": [
+          {
+            "description": "The passkey (`pk_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`DELETE /passkeys/{id}`: remove a passkey, unless it is the only remaining sign-in method.",
+        "tags": [
+          "passkeys"
+        ]
+      },
+      "patch": {
+        "operationId": "renamePasskey",
+        "parameters": [
+          {
+            "description": "The passkey (`pk_...`).",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenamePasskey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyView"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`PATCH /passkeys/{id}`: rename a passkey.",
+        "tags": [
+          "passkeys"
         ]
       }
     },
@@ -11332,6 +13145,499 @@
         "summary": "Get agent profile",
         "tags": [
           "profiles"
+        ]
+      }
+    },
+    "/v1/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "List projects",
+        "tags": [
+          "projects"
+        ]
+      },
+      "post": {
+        "operationId": "createProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Create project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/projects/{id}": {
+      "delete": {
+        "operationId": "deleteProject",
+        "parameters": [
+          {
+            "description": "The project.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted. Its chats stay."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Delete project",
+        "tags": [
+          "projects"
+        ]
+      },
+      "get": {
+        "operationId": "getProject",
+        "parameters": [
+          {
+            "description": "The project.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Get project",
+        "tags": [
+          "projects"
+        ]
+      },
+      "patch": {
+        "operationId": "updateProject",
+        "parameters": [
+          {
+            "description": "The project.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Update project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/projects/{id}/artifacts": {
+      "get": {
+        "operationId": "listProjectArtifacts",
+        "parameters": [
+          {
+            "description": "The project.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectArtifactList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`GET /projects/:id/artifacts`: `{ artifacts: [...] }`, the newest copy of each artifact\nand file across the project's chats, newest first.",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/projects/{id}/members": {
+      "get": {
+        "operationId": "listProjectMembers",
+        "parameters": [
+          {
+            "description": "The project.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectMemberList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "List project members",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/projects/{id}/members/{member}": {
+      "delete": {
+        "operationId": "removeProjectMember",
+        "parameters": [
+          {
+            "description": "The project.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "A `usr_` or `org_` ID.",
+            "in": "path",
+            "name": "member",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`DELETE /projects/:id/members/:member`, where the member is a `usr_` or `org_` ID.",
+        "tags": [
+          "projects"
+        ]
+      },
+      "put": {
+        "operationId": "addProjectMember",
+        "parameters": [
+          {
+            "description": "The project.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "A `usr_` or `org_` ID.",
+            "in": "path",
+            "name": "member",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The person or org is a member."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`PUT /projects/:id/members/:member`, where the member is a `usr_` or `org_` ID.",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/projects/{id}/rooms": {
+      "get": {
+        "operationId": "listProjectRooms",
+        "parameters": [
+          {
+            "description": "The project.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectRoomList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "List project rooms",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/projects/{id}/rooms/{room}": {
+      "delete": {
+        "operationId": "removeProjectRoom",
+        "parameters": [
+          {
+            "description": "The project.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "The chat.",
+            "in": "path",
+            "name": "room",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RoomId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The chat is out of the project."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Remove project room",
+        "tags": [
+          "projects"
+        ]
+      },
+      "put": {
+        "operationId": "addProjectRoom",
+        "parameters": [
+          {
+            "description": "The project.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "The chat.",
+            "in": "path",
+            "name": "room",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RoomId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The chat is in the project."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "Add project room",
+        "tags": [
+          "projects"
         ]
       }
     },
@@ -11836,6 +14142,41 @@
         ]
       }
     },
+    "/v1/rooms/{id}/archive": {
+      "post": {
+        "operationId": "archiveRoom",
+        "parameters": [
+          {
+            "description": "The room.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RoomId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Archived."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`POST /rooms/:id/archive`: an org owner or admin archives one of the org's rooms.",
+        "tags": [
+          "rooms"
+        ]
+      }
+    },
     "/v1/rooms/{id}/artifacts": {
       "get": {
         "operationId": "listArtifacts",
@@ -12159,6 +14500,48 @@
         "summary": "Begin upload",
         "tags": [
           "files"
+        ]
+      }
+    },
+    "/v1/rooms/{id}/join": {
+      "post": {
+        "operationId": "joinRoom",
+        "parameters": [
+          {
+            "description": "The room.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RoomId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomView"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "summary": "`POST /rooms/:id/join`: an org member joins one of the org's rooms as a member.",
+        "tags": [
+          "rooms"
         ]
       }
     },
@@ -12515,6 +14898,130 @@
         "summary": "The body is a `MessageDraft` (schemas/message.schema.json); the room comes from the path.",
         "tags": [
           "messages"
+        ]
+      }
+    },
+    "/v1/rooms/{id}/turn-mode": {
+      "get": {
+        "operationId": "getTurnMode",
+        "parameters": [
+          {
+            "description": "The room.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RoomId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomTurnMode"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          },
+          {
+            "agentToken": []
+          },
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": [
+              "rooms:read"
+            ]
+          }
+        ],
+        "summary": "`GET /rooms/:id/turn-mode`: whether the room takes turns by leads or offers.",
+        "tags": [
+          "rooms"
+        ]
+      },
+      "put": {
+        "operationId": "setTurnMode",
+        "parameters": [
+          {
+            "description": "The room.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RoomId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTurnMode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomTurnMode"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An error: `{ \"error\": { code, message } }`."
+          }
+        },
+        "security": [
+          {
+            "sessionToken": []
+          },
+          {
+            "agentToken": []
+          },
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": [
+              "rooms:write"
+            ]
+          }
+        ],
+        "summary": "`PUT /rooms/:id/turn-mode`: moderators change it.",
+        "tags": [
+          "rooms"
         ]
       }
     },
